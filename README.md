@@ -107,7 +107,10 @@ and the checks green). Commits follow Conventional Commits (`fix:`, `feat:`,
 `feat!:` for a change consumers must act on); release-please turns them into
 a release pull request that bumps the version in `pyproject.toml` and
 `__init__.py` and writes CHANGELOG.md, and merging it creates the tag
-`vX.Y.Z` and the GitHub release. The pull request's title is a plain
+`vX.Y.Z` and the GitHub release. The release pull request is merged only
+when it carries a `feat:` or a `fix:`; one that holds only `docs:`, `chore:`
+and the like stays open until such a commit arrives, and those commits are
+released with it. The pull request's title is a plain
 sentence, not a Conventional Commit: GitHub writes the title into the merge
 commit's message, release-please parses it like any commit, and a `feat:`
 title would enter the CHANGELOG a second time beside the commits it merges;
