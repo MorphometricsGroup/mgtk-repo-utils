@@ -1,9 +1,9 @@
 # mgtk-repo-utils — design
 
-Status: revision 6.2 (2026-10-19), current for mgtk-repo-utils from 0.1.1; the
+Status: revision 6.3 (2026-12-08), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
 released in 0.2.0, and the warning of section 7 for an untracked item
-(revision 6.2) in 0.3.0.
+(revision 6.2) in 0.3.0. Revision 6.3 changes the release process only.
 mgtk-repo-utils is the successor of **repo-kit**
 (`MorphometricsGroup/repo-kit`, releases 0.1.0 to 0.3.0, which shipped as a
 copy committed into each consumer); this document continues repo-kit's design
@@ -1280,7 +1280,15 @@ the commit a second time.
   for a large change; small ones are followed from the commits. release-please
   runs with a token of a person or an app, so that CI runs on the release
   pull request (a pull request opened with the workflow's own token triggers
-  none).
+  none). **Revision 6.3:** the release pull request is merged when it
+  carries a change to what consumers run — a `feat:` or a `fix:`, breaking
+  or not — and otherwise stays open, whatever `docs:`, `chore:`, `test:` or
+  `ci:` commits it holds. Under `release-type: python` one `docs:` commit is
+  enough for release-please to open it, and merging it then would ask every
+  consumer to reconsider its pin for no change in behaviour. The waiting
+  commits are released with the next `feat:` or `fix:` and keep their lines
+  in its entry: 0.3.0 carries the `docs:` commit that followed 0.2.0, and
+  there is no 0.2.1.
 - `schema` in `mgtk-repo-utils.toml` is 1 for all of 0.x. Within 0.x a configuration
   change that is not backward compatible increments `schema` and is marked in
   CHANGELOG; from 1.0, `schema` changes only with a major release.
@@ -2078,6 +2086,13 @@ Routing, sets and read-only queries (revision 6):
 
 ## Revision history
 
+- 2026-12-08, revision 6.3: section 12 — the release pull request is merged
+  only when it carries a `feat:` or a `fix:`, and otherwise stays open. This
+  writes down the practice since 0.2.0, which had been visible only in the
+  history. Leaving the pull request open was chosen with the maintainer over
+  hiding `docs:` in `changelog-sections`, which would also keep it from
+  opening but would drop those lines from the entries of the releases that
+  do happen. No tool changes.
 - 2026-10-19, revision 6.2: section 7 — under `read = "tracked"` an untracked
   file that passes as an item is named in a warning. The run had printed
   nothing about it while the view left the item out, and a passing hook was
