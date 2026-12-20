@@ -2,10 +2,10 @@
 id: 20261218_work-record-role-declaration-and-projection
 title: "Issues: let a repository declare which heading realizes each role of an item, and read items by role"
 type: task
-status: open
+status: closed
 priority: medium
 created: 2026-12-18
-closed:
+closed: 2026-12-20
 labels: []
 blocked_by: []
 blocks: []
@@ -71,7 +71,7 @@ Points for the design to settle: the case of owner and repository names in the n
 
 - [x] Decide whether the tool takes role declarations and the projection, and record the decision and any change to Goals and Non-goals in `docs/design.md`
 - [x] If taken: the role keys, the parse kinds, the projection's schema and its number, and the identity normalisation are written in `docs/design.md` (the identity normalisation is deferred by D1; its principle is under the design's Open questions)
-- [ ] If taken: declaration, projection and reverse parent within one repository are released (D1; design rollout step 14); the parts D1 defers wait under the design's Open questions for the events named there
+- [x] If taken: declaration, projection and reverse parent within one repository are released (D1; design rollout step 14); the parts D1 defers wait under the design's Open questions for the events named there
 
 ## Progress
 
@@ -80,6 +80,7 @@ Points for the design to settle: the case of owner and repository names in the n
 - 2026-12-20: the implementation of design rollout step 14 planned; the design's section 18 follows D2 (revision 7.1), and the reference parser for the conformance check is markdown-it-py with its task list plugin, as a development dependency.
   - decision D2 (Leave a section's verbatim text out of the first release of `issues-roles`, and add it when a reader asks for it): added
 - 2026-12-20: design rollout step 14 implemented on a feature branch, for 0.4.0 — fence and heading recognition moved into core's `markdown.py` and shared by `link-check` and the `field-or-h1` title (two edge cases of the title change), `[issues.roles]` with its configuration errors, the declared parent read by `issues-view`, and `issues-roles`. 1118 tests pass. The conformance report over the 867 items of the 33 consumer trackers on the maintainer's machine found no mismatch with markdown-it-py and 10 permitted differences, all tasks marked `[~]`. Not released yet.
+- 2026-12-20: released in 0.4.0 (the release pull request #13); the item is closed. The release's CHANGELOG entry shows the title fallback's fix by its subject only, without the body that named its two edge cases; design revision 7.2 corrects section 12 to put such a mark in the subject.
 
 ## References
 

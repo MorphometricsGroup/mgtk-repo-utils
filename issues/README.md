@@ -50,11 +50,5 @@ hook regenerates it when a status changes (`prek install` once per clone;
 `pre-commit install` also works); CI verifies that it matches.
 
 <!-- BEGIN GENERATED: issues-active -->
-active 1 (in_progress 0, blocked 0, open 1) / deferred 0 / done 3 (closed 3, wont_fix 0)
-
-### open
-
-| issue | title | priority | created |
-|---|---|---|---|
-| [`20261218_work-record-role-declaration-and-projection`](items/20261218_work-record-role-declaration-and-projection.md) | Issues: let a repository declare which heading realizes each role of an item, and read items by role | medium | 2026-12-18 |
+active 0 (in_progress 0, blocked 0, open 0) / deferred 0 / done 4 (closed 4, wont_fix 0)
 <!-- END GENERATED: issues-active -->
