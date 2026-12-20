@@ -15,6 +15,7 @@ from pathlib import Path
 from mgtk_repo_utils import frontmatter
 from mgtk_repo_utils.config import Config, add_common_options, load_for_tool
 from mgtk_repo_utils.files import list_files, list_untracked
+from mgtk_repo_utils.markdown import outside_fences
 from mgtk_repo_utils.report import ERROR, WARNING, Report, ToolError, message, severity_for
 from mgtk_repo_utils.tool import Tool
 
@@ -30,7 +31,6 @@ def issues_config(config: Config) -> IssuesConfig:
     return cfg
 EMPTY_CELL = "—"
 ASCII_SPACE_RUN = re.compile(r"[ \t\r\n\f\v]+")
-FENCE = re.compile(r"(`{3,}|~{3,})")
 # Shapes of the keys with a fixed meaning; any other key a view or on_terminal names is `any`.
 KNOWN_SHAPES = {
     "status": frontmatter.SCALAR,
@@ -101,18 +101,9 @@ def shapes_for(cfg: IssuesConfig) -> dict[str, str]:
 
 
 def first_heading(body: list[str]) -> str | None:
-    """The first `# ` heading outside fenced code."""
-    fence: tuple[str, int] | None = None
-    for line in body:
-        match = FENCE.match(line.lstrip())
-        if match:
-            marker = match.group(1)
-            if fence is None:
-                fence = (marker[0], len(marker))
-            elif marker[0] == fence[0] and len(marker) >= fence[1]:
-                fence = None
-            continue
-        if fence is None and line.startswith("# ") and line[2:].strip():
+    """The first `# ` heading outside fenced code (the fence rule is section 18's)."""
+    for _, line in outside_fences(body):
+        if line.startswith("# ") and line[2:].strip():
             return line[2:].strip()
     return None
 

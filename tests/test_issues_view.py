@@ -632,6 +632,24 @@ def test_title_from_heading_fails_when_only_a_fenced_heading_exists(tmp_path):
     assert "no title; add a `title` field or a `# ` heading" in result.out
 
 
+def title_of_body(tmp_path, body):
+    config = BASIC_CONFIG.replace("[issues]\n", '[issues]\ntitle = "field-or-h1"\n', 1)
+    text = with_id("20260101_a", issue_text(title=None, priority="high")).replace("Body.\n", body)
+    return one_item(tmp_path, text, config)[1]
+
+
+def test_title_heading_after_a_backtick_line_with_a_backtick_is_read(tmp_path):
+    # "``` `x`" does not open a fence, so the heading after it is outside any fence.
+    result = title_of_body(tmp_path, "``` `x`\n\n# Real heading\n")
+    assert "no title" not in result.out
+
+
+def test_title_heading_after_a_marker_line_with_text_stays_fenced(tmp_path):
+    # "``` text" does not close the fence, so the heading is still inside it.
+    result = title_of_body(tmp_path, "```\n``` text\n# fenced\n```\n")
+    assert "no title; add a `title` field or a `# ` heading" in result.out
+
+
 def test_created_is_required_and_validated(tmp_path):
     _, result = one_item(tmp_path, with_id("20260101_a", issue_text(created=None, priority="high")))
     assert "`created` is required" in result.out
