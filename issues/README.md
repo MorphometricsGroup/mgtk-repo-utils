@@ -25,6 +25,14 @@ Anything else directly under `issues/` fails `check`.
   stays where it is.
 - Items point at each other by id (`blocked_by`, `blocks`, `related` in the
   frontmatter; `issue <id>` in the text), never by path.
+- An item that takes a decision — a choice between alternatives that were
+  compared, a departure from the design, an override of a recommendation —
+  records it under `## Decisions`, after the problem: one
+  `### D<n>. <the decision in one sentence>` heading per decision, with
+  `decided` (date and who) and `reason`, and `rejected`, `design`, `revised`,
+  `supersedes` or `superseded_by` where they apply. An id is never reused,
+  and a replaced decision stays, marked. The dated line under `## Progress`
+  that adds or changes a decision names it on a line of its own.
 - Items are written in English and describe the tool, its design and its
   releases. They do not name the repositories that run the tool, the people
   who asked, or anything else that is not the tool's own concern; a
@@ -42,5 +50,11 @@ hook regenerates it when a status changes (`prek install` once per clone;
 `pre-commit install` also works); CI verifies that it matches.
 
 <!-- BEGIN GENERATED: issues-active -->
-active 0 (in_progress 0, blocked 0, open 0) / deferred 0 / done 3 (closed 3, wont_fix 0)
+active 1 (in_progress 0, blocked 0, open 1) / deferred 0 / done 3 (closed 3, wont_fix 0)
+
+### open
+
+| issue | title | priority | created |
+|---|---|---|---|
+| [`20261218_work-record-role-declaration-and-projection`](items/20261218_work-record-role-declaration-and-projection.md) | Issues: let a repository declare which heading realizes each role of an item, and read items by role | medium | 2026-12-18 |
 <!-- END GENERATED: issues-active -->
