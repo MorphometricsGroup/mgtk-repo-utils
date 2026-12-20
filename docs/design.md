@@ -1,9 +1,11 @@
 # mgtk-repo-utils — design
 
-Status: revision 6.3 (2026-12-08), current for mgtk-repo-utils from 0.1.1; the
+Status: revision 7 (2026-12-20), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
 released in 0.2.0, and the warning of section 7 for an untracked item
 (revision 6.2) in 0.3.0. Revision 6.3 changes the release process only.
+Revision 7 designs role declarations and the `issues-roles` command (section
+18) for 0.4.0; they are not implemented.
 mgtk-repo-utils is the successor of **repo-kit**
 (`MorphometricsGroup/repo-kit`, releases 0.1.0 to 0.3.0, which shipped as a
 copy committed into each consumer); this document continues repo-kit's design
@@ -20,7 +22,8 @@ the flag marked as later.
 mgtk-repo-utils is a small collection of repository-maintenance tools that several
 repositories need in the same form. Most of them inspect or generate files
 inside the repository that runs them: a generated view over file-based issues
-(with its layout and frontmatter checks), a lint that freezes a tracked path
+(with its layout and frontmatter checks), a read-only projection of those
+issues by the roles a repository declares (revision 7), a lint that freezes a tracked path
 against an allowlist, and a Markdown relative-link checker. Their results
 appear in that repository's `git diff`, and they need no network and no
 credentials. Two tools read the repository's registries — files that list
@@ -46,7 +49,16 @@ consumer configures it, and what each tool does.
 - One implementation of each tool, used by every consumer, so an improvement
   lands once and no repository redevelops it.
 - Per-repository differences expressed as configuration values: vocabularies,
-  id shape, title source, language, read scope, severity, view shape.
+  id shape, title source, language, read scope, severity, view shape, and the
+  headings and keys that realize an item's roles (revision 7).
+- Readers of a tracker read an item's parts through one implementation
+  (revision 7). Trackers name the same part differently — the conditions
+  under which an item may close sit under one heading in one tracker and
+  under another elsewhere — so the tool publishes a small set of role keys,
+  each repository declares which of its headings or frontmatter keys
+  realizes each, and one read-only command prints items by role as JSON with
+  a schema number (section 18). A reader keys on the role, not on a
+  tracker's prose, and no repository keeps a copy of the parsing.
 - The tools run from a consumer's commit hooks, from its CI and from a
   person's shell, at a release the consumer pins in one place. The pin is a
   commit, so the release a consumer runs is the one it declares, and a release
@@ -94,6 +106,12 @@ consumer configures it, and what each tool does.
   consumer that asks; `pin` only proves that the pin is a commit.
 - Repository-specific conventions (a ban on a particular character, a
   reference syntax). They stay in the repository that holds them.
+- Interpreting what an item says (revision 7). `issues-roles` reads a
+  declared section by the shape its role key fixes — a checklist's items,
+  their state and their nesting — and never judges the content: whether a
+  criterion holds, whether a step is done in fact, what an entry means.
+  Sections that no declared role names are reported by shape only, never
+  under a role and never with a name guessed from their heading.
 - Moving files. The `issues/items/` layout is a recommendation, not a
   requirement; mgtk-repo-utils supports both flat and `items/` trackers, and a
   repository that adopts `items/` migrates in a commit of its own. No
@@ -248,6 +266,70 @@ CI. The organisation's permission rule for `mgtk-` tools (members write,
 affiliates read) still applies to who may change it. repo-kit's repository
 stays readable, with a pointer, until every consumer of its 0.3.x copies has
 moved, and is archived then.
+
+### Background of role declarations (revision 7)
+
+An item filed from outside the tool's own work (issue
+`20261218_work-record-role-declaration-and-projection`) asked whether the
+tool should let a repository declare which heading realizes each role of an
+item, and read items by role. Trackers that use the tool had begun to
+describe an item by roles — the conditions under which it may close, its
+steps, its decisions, a dated log, its parent — and readers that show an
+item's plan and position wanted to read those without parsing each tracker's
+prose. A repository could not declare anything of the kind: with 0.3.0 an
+`[issues.roles]` table stops every tool as an unknown table (exit 2,
+measured), and no tool reads a section's content.
+
+Measured on 2026-12-20 over the trackers of the 33 repositories that
+configure the tool on the maintainer's machine, 867 items in all:
+
+- `## Acceptance Criteria`, from a shared template, heads a section in 792
+  items of 31 repositories, and twice in 2 of them. A heading that contains
+  the words without being exactly that heading occurs on 9 lines; 3 of them
+  begin with the words at level 2 and add a note, and one is the heading of a
+  decision that merely names the criteria.
+- In the sections of acceptance criteria and steps, task items are `[x]`
+  (2719 lines) and `[ ]` (1548); any other mark occurs on 10 lines in 2
+  repositories; 58 task lines are nested.
+- Steps under a heading of their own are rare: the most common such heading
+  occurs in 17 items of 6 repositories.
+- Dated logs sit under several headings, some of which carry a date, and
+  their entries take two layouts: a list item that begins with a date (865
+  lines, 13 repositories) and a sub-heading that begins with one (350 lines,
+  12 repositories); in 36 lines of 3 repositories the date is emphasised.
+- Decisions sit mostly in several dated sections per item, as plain list
+  items (530 lines, 13 repositories) or numbered ones (135 lines, 9
+  repositories); entries headed by an item-local id occur in one repository
+  (24 lines).
+- No item declares a parent in its frontmatter, and no relation value names
+  an item in another repository; one repository keeps a hand-written list of
+  children under a heading in 9 items.
+- One reader script, copied byte-identical into 18 of the 33 repositories,
+  finds the acceptance criteria with the regular expression
+  `^#{2,}\s+.*Acceptance Criteria`, ends the section at the next `## `,
+  counts `[ ]` and `[x]` — inside fenced code as well — and prints JSON. It
+  is the copy of parsing logic per consumer that revision 5 removed for the
+  tools themselves (alternative J).
+
+Precedent, read in primary sources on 2026-12-20:
+
+- Backlog.md, a Markdown task manager, fixes its section titles in code
+  (Acceptance Criteria, Implementation Plan and others), accepts only ` `
+  and `x` as checklist marks, and prints a task as JSON with a
+  `schemaVersion`; a subtask names its parent (`parent_task_id`). Source:
+  `github.com/MrLesk/Backlog.md`, `src/markdown/section-titles.ts`,
+  `src/markdown/structured-sections.ts`, `CLI-INSTRUCTIONS.md`.
+- GitHub sub-issues keep the list of children on the parent, and the child
+  carries a read-only `parent_issue_url` (REST API, sub-issues).
+- The Obsidian Tasks plugin lets a vault declare checkbox characters, each
+  with a status type (`docs/Getting Started/Statuses/` in its repository):
+  the precedent for checklist marks a repository declares.
+- Repository identity: the GitHub CLI (`internal/ghrepo/repo.go`, `IsSame`)
+  compares the host lowercased and owner and name case-insensitively, and
+  its URL parsing drops the user and the port; git's own URL matching for
+  configuration keeps a port other than the scheme's default
+  (`Documentation/config/http.adoc`). Section 16's comparison keeps the port
+  and the SSH user on purpose, because it guards a pull.
 
 ## Alternatives considered
 
@@ -428,6 +510,75 @@ measurements in its background apply to each.
   person's shell, and it is the same distribution at a release the machine
   chooses (section 2).
 
+Alternatives N to S concern role declarations (revision 7).
+
+### N. Decline: each reader parses the trackers it reads
+- **Approach:** nothing changes; a reader that wants an item's parts maps
+  each tracker's headings itself.
+- **Pros:** no output contract, no body reading; the tools stay with
+  frontmatter and heading lines.
+- **Cons:** the copied reader stays in 18 repositories, with its count of
+  task items inside fenced code, and the next reader copies again; every
+  reader keeps a map of every tracker's headings, which goes stale when a
+  tracker changes.
+- **Why not chosen:** it keeps the copy per consumer that the first goal
+  exists to remove.
+
+### O. Declaration only, with or without a check that declared headings exist
+- **Approach:** accept and validate `[issues.roles]` and publish the role
+  keys; readers parse the sections themselves.
+- **Pros:** the smallest change; the check could reuse `link-check`'s
+  heading reading.
+- **Cons:** the tool validates a declaration that nothing in it reads; what
+  a checklist is — which marks, which nesting, whether fenced code counts —
+  is decided by each reader, and two readers disagree; no copy is removed.
+- **Why not chosen:** a declaration without the reading that gives it
+  meaning is a convention, not a tool.
+
+### P. Everything the request lists, at once
+- **Approach:** roles for acceptance criteria, steps, decisions and a dated
+  log; checklist marks a repository declares; parents in other repositories
+  with a normalised repository identity; and a check that declared headings
+  exist, in one revision.
+- **Pros:** one design for every key; readers get every role at once.
+- **Cons:** most of it is designed against no data — no parent anywhere,
+  decisions as free list items, entries headed by an item-local id in one
+  repository (Background of role declarations (revision 7)) — and a schema fixed now freezes
+  guesses that later practice would contradict, each correction a schema
+  change.
+- **Why not chosen:** the deferred parts come with the trigger that shows
+  their shape (Open questions).
+
+### Q. Shapes only: the tool publishes reading kinds and a repository names its sections
+- **Approach:** a repository declares sections under its own names with a
+  reading kind (`progress = { heading = "進捗", kind = "dated-entries" }`),
+  and the output uses those names.
+- **Pros:** the tool owns no vocabulary of parts.
+- **Cons:** a misspelt name yields a missing part in silence, which the
+  unknown-key rule of section 4 exists to prevent; readers lose the one key
+  that is the same across trackers, which is what the request is for.
+- **Why not chosen:** readers would be back to mapping each tracker's
+  names.
+
+### R. The declaration in the tracker's own files
+- **Approach:** the tracker's template or README declares the roles, in
+  frontmatter or a marked block.
+- **Pros:** the declaration travels with the template that creates the
+  headings.
+- **Cons:** a second source of configuration, read outside section 4's
+  validation; two places to change when a heading is renamed.
+- **Why not chosen:** configuration has one home, `mgtk-repo-utils.toml`.
+
+### S. Marks inside each item
+- **Approach:** comments around each part (`<!-- AC:BEGIN -->`, as
+  Backlog.md writes them), found whatever the heading says.
+- **Pros:** a renamed heading loses nothing.
+- **Cons:** every existing item must be edited (867 in the measured
+  trackers) and every writer must keep the marks; a hand edit that drops one
+  loses the part in silence.
+- **Why not chosen:** it moves the declaration into every item instead of
+  one file.
+
 ## Chosen approach: one repository, one release, two ways in; a pin per consumer, authority in configuration
 
 mgtk-repo-utils is one repository holding several Python distributions in a uv
@@ -486,6 +637,22 @@ instead of read. Harder: mgtk-repo-utils now ships a tool that writes outside th
 repository, uses the network and depends on PyYAML, and its configuration
 surface grows by a table.
 
+Role declarations follow the same approach (revision 7): the tool publishes
+the role keys and reads a body by the shape each key fixes; each repository
+declares in `[issues.roles]` which of its headings or frontmatter keys
+realizes a role; and `issues-roles` prints items by role as JSON with a
+schema number (section 18). It starts with the three roles whose shape the
+measured trackers already share — the conditions under which an item may
+close, its steps, its parent — and the dated log, decisions, checklist marks
+a repository declares, parents in other repositories and a check that
+declared headings exist wait for the triggers listed in Open questions.
+Easier: the copied reader can go; readers key on one set of names across
+trackers; a renamed heading is changed in one configuration value. Harder:
+the tool now reads Markdown bodies, whose grammar is larger than the
+frontmatter subset, and it carries a published output contract with a schema
+number of its own; a heading renamed in the items but not in the declaration
+leaves its role empty without an error, until such a check exists.
+
 ## Detailed design
 
 ### 1. Repository layout
@@ -517,10 +684,14 @@ mgtk-repo-utils/
         files.py               file listing: tracked | worktree | filesystem
         frontmatter.py         strict frontmatter reader
         slug.py                heading slugs (port of github-slugger)
+        markdown.py            body reading: fenced code, ATX headings, sections, task items
+                               (revision 7; shared by link-check, issues-view's title fallback
+                               and issues-roles)
         patterns.py            glob matching
         report.py              problem collection; the core's own message catalogue (en, ja)
         tool.py                the tool protocol and entry-point discovery (section 3)
-    issues-view/               distribution `mgtk-repo-utils-issues-view`, import package `mgtk_repo_utils_issues_view`
+    issues-view/               distribution `mgtk-repo-utils-issues-view`, import package `mgtk_repo_utils_issues_view`:
+                               `issues-view`, and `issues-roles` (section 18, revision 7) sharing `[issues]`
     freeze-lint/               distribution `mgtk-repo-utils-freeze-lint`, import package `mgtk_repo_utils_freeze_lint`
     link-check/                distribution `mgtk-repo-utils-link-check`, import package `mgtk_repo_utils_link_check`
     clone/                     distribution `mgtk-repo-utils-clone`, import package `mgtk_repo_utils_clone`:
@@ -681,6 +852,7 @@ Revision 5. The command is a console script of the distribution `mgtk-repo-utils
 
 ```sh
 mgtk-repo-utils issues-view --check
+mgtk-repo-utils issues-roles [<id>...]          # section 18 (revision 7)
 mgtk-repo-utils freeze-lint
 mgtk-repo-utils link-check
 mgtk-repo-utils pin                             # section 10
@@ -749,7 +921,10 @@ Output: problems and warnings go to standard output, one per line as
 `<tool>: <n> warning(s)`; success prints `<tool>: ok` with a short count.
 Usage and configuration errors go to standard error. Messages come from a
 catalogue in English or Japanese, and every message for a rejected input names
-its remedy (for an unquoted ` #` or `: `: quote the value).
+its remedy (for an unquoted ` #` or `: `: quote the value). An output that
+scripts read — `resolve`'s lines and JSON (section 14), `issues-roles`'s JSON
+(section 18, revision 7) — is alone on standard output; that tool's problems
+and warnings go to standard error.
 
 ### 4. Configuration: `mgtk-repo-utils.toml`
 
@@ -806,6 +981,11 @@ sort = ["priority", "created"]
 group_by = ""                                      # e.g. "target"
 empty = "nothing"                                  # region when no item: "nothing" | "counts"
 
+[issues.roles]                                     # revision 7, requires = "0.4"; section 18
+acceptance_criteria = { heading = "Acceptance Criteria" }
+steps = { heading = ["手順", "Steps"], match = "prefix", level = 2 }
+parent = { key = "parent" }
+
 [freeze]
 paths = [".vscode"]
 allow = []
@@ -837,6 +1017,8 @@ absent:
   `link = "issue"`, `columns = ["issue", "title", "created"]`,
   `extra_columns = {}`,
   `sort = ["created"]`, `group_by = ""`, `empty = "nothing"`.
+- `[issues.roles]`: no role is declared. A declared heading role defaults to
+  `match = "exact"` and `level = 2` (section 18).
 - `[freeze]`: `allow = []`, `mode = "subset"`, `reason = ""`; `paths` required.
 - `[links]`: `anchors = false`, `exclude = []`, `ignore_targets = []`.
 
@@ -871,7 +1053,8 @@ no row — and section 7 always reports it as a warning.
   warning.
 - `worktree`: `git ls-files -z --cached --others --exclude-standard`, minus
   `git ls-files -z --deleted`.
-- Filesystem fallback, for `issues-view` and `link-check` only: used when the
+- Filesystem fallback, for `issues-view`, `issues-roles` (revision 7) and
+  `link-check` only: used when the
   root is not the top level of a git work tree (`git -C <root> rev-parse
   --show-toplevel` fails, or names another directory — a test's temporary
   directory inside some other repository). The walk skips dot-directories and
@@ -911,6 +1094,7 @@ configuration needs it; every other key is unknown and handled as below.
 | `closed` | date or null | `closed_only_when_terminal`, or named in `on_terminal` |
 | `blocked_by` | list | a view names it |
 | any other key named in `on_terminal` or in a view's `columns`, `extra_columns`, `sort` or `group_by` | scalar or list, as written | so named |
+| the key a role names with `key` in `[issues.roles]` (revision 7) | scalar | the role is declared (section 18) |
 
 With the defaults, for example, `closed_by` is not read: a value of it that
 the reader would reject is only a warning (see unknown keys below).
@@ -1128,6 +1312,13 @@ skipping any slug already taken. `slug.py` ports the slugger's regex rather
 than approximating it. Full-width spaces and punctuation are therefore deleted,
 not hyphenated; full-width digits and letters are kept.
 
+From revision 7 the recognition of fenced code and ATX headings lives in the
+core module `markdown.py`, which `issues-roles` reads bodies with (section
+18) and the `field-or-h1` title of section 7 reads through as well.
+`link-check` reads through it with its behaviour unchanged, so fenced code
+and ATX headings are the same to every tool; only `issues-roles` also skips
+HTML comments.
+
 Generated view regions are scanned like any other text.
 
 ### 10. pin
@@ -1307,6 +1498,11 @@ the commit a second time.
   and `sets` as unknown keys, and a table-valued `root` with a message of its
   own, since `root` is a known key whose table form it does not allow — which
   is what `requires` spares the reader of the message. The key `all` was never released.
+  `[issues.roles]` (section 18) arrives in 0.4.0 (revision 7), within schema
+  1; a file that uses it sets `requires = "0.4"`, since an older release
+  stops on it as an unknown table. The output of `issues-roles` carries a
+  schema number of its own, which is not this `schema` and changes by the
+  rule of section 18.
 - A release that changes generated output (view layout, wording) is marked in
   CHANGELOG; consumers regenerate in the same commit that moves the pin.
   **Revision 5.3:** the mark is the commit's body, which release-please
@@ -1317,6 +1513,16 @@ the commit a second time.
   **Revision 5.3:** such a change is a `feat!:` or `fix!:` commit, which
   release-please lists under breaking changes; the consumer's steps are
   written only when they are more than the pin.
+  **Correction (2026-12-20, revision 7).**
+  - *Claimed:* that adding a subcommand or an option, like removing or
+    renaming one, is a `feat!:` or `fix!:` commit.
+  - *Contradicted by:* the release practice. 0.2.0 added `--set`, `--route`,
+    `--destination-root` and `--format json` as `feat(resolve):` (71f8886)
+    and the routing keys as `feat(clone):` (4ccb242), and its CHANGELOG
+    entry lists them under Features; an addition asks nothing of a consumer.
+  - *Now holds:* removing or renaming a distribution, a hook id, a
+    subcommand or an option is a `feat!:` or `fix!:` commit; adding one is a
+    `feat:` commit, which the CHANGELOG lists under Features.
 - mgtk-repo-utils 0.1.0 is the release that replaces repo-kit's copy. For a
   consumer of repo-kit 0.3.x nothing is compatible in name — the
   configuration file becomes `mgtk-repo-utils.toml`, hook ids become
@@ -1824,6 +2030,282 @@ and a machine whose own git configuration is hostile. The tools run as their
 user on that user's machine; they guard against wrong declarations and
 inherited state, not against that user.
 
+### 18. Item roles and `issues-roles`
+
+Revision 7, for 0.4.0. A role is a part of an item that trackers share under
+different names: the conditions under which the item may close, the plan
+toward them, the item it belongs to. The tool publishes the role keys; a
+repository declares in `[issues.roles]` which heading or frontmatter key
+realizes each role in its tracker; `issues-roles` prints items by role. The
+tool holds no mapping from headings to roles, and a repository that declares
+nothing behaves exactly as before in every tool.
+
+**Role keys.** Each key is defined by what the part is for, together with
+its shape and its lifetime; shape and lifetime alone do not tell two keys
+apart (the first two below are both checklists kept current).
+
+| Key | What the part is for | Realized by | Shape | Lifetime |
+|---|---|---|---|---|
+| `acceptance_criteria` | the conditions under which the item may close | a heading | checklist | kept current |
+| `steps` | the plan toward closing the item: the moves the work makes, at a grain that spans sessions | a heading | checklist; nested items are the remaining plan of the item above them | kept current |
+| `parent` | the item this item is part of; the child declares it, and no item lists its children by hand | a frontmatter key | one item id of the same tracker | kept current |
+
+`children` is not a key a repository declares; `issues-roles` generates it
+from the `parent` of every item (below). The keys are the same English
+identifiers in every tracker, whatever the tracker's language; the headings
+that realize them are the tracker's own. A word that trackers use for
+different parts is not a key — "statement" names the title and status in one
+tracker and the body in another — and neither is a name for the item's body
+or description, which no role reads. A dated log and decisions are roles
+trackers keep, but their layouts have not converged (Background of role
+declarations (revision 7)); naming either in `[issues.roles]` is an unknown
+role key until a later revision adds it (Open questions).
+
+The words come from the field where it has one. `acceptance_criteria` is the
+per-item term of agile practice and of the file-based trackers that parse
+it (Backlog.md's "Acceptance Criteria"); "definition of done", the Scrum
+Guide's term, is a team-wide bar and not this part. `parent` is the word of
+Backlog.md (`parent_task_id`) and of GitHub sub-issues (`parent_issue_url`).
+No settled term was found for an item's own plan of checkable moves
+(Backlog.md's "Implementation Plan" is free text); `steps` is the word the
+requesting trackers use.
+
+**Declaration.** `[issues.roles]` holds one entry per declared role, an
+inline table:
+
+```toml
+[issues.roles]
+acceptance_criteria = { heading = "Acceptance Criteria" }
+steps = { heading = ["手順", "Steps"], match = "prefix" }
+parent = { key = "parent" }
+```
+
+- A heading role (`acceptance_criteria`, `steps`) takes `heading`, a string
+  or a non-empty list of strings, and optionally `match` (`"exact"`, the
+  default, or `"prefix"`) and `level` (an integer from 2 to 6, default 2). A
+  section realizes the role when its heading is an ATX heading of that level
+  whose text equals one of the strings, or with `"prefix"` begins with one.
+  A heading's text is its line without the opening `#` sequence, without a
+  closing sequence of `#` that follows a space (so `## C#` keeps its `#`),
+  and without the whitespace around them; it is compared as written: case,
+  character width and inline markup are kept. `"prefix"` is for headings
+  that carry a date or a note after the role's words (`手順（2026-10-01）`).
+  There is no regular expression: a heading that merely contains the words
+  is not the role (the copied reader's `.*Acceptance Criteria` counted a
+  decision's heading; Background of role declarations (revision 7)), and a
+  pattern cannot be checked for what it will match.
+- A key role (`parent`) takes `key`, a frontmatter key name of section 6's
+  syntax. The tools read the declared key whenever the role is declared, as
+  a scalar (section 6), so `issues-view --check` reports a value the reader
+  rejects. A key a view also names is read as that scalar.
+- These are configuration errors (exit 2), as section 4 says of every
+  table: an unknown role key; an entry without `heading` (a heading role) or
+  without `key` (a key role); a heading role given `key`, or a key role
+  given `heading`; any other key in an entry; a `heading` that is empty, or
+  holds an empty string or a string with whitespace at either end (it could
+  never match); a `match` other than its two values; a `level` that is not an
+  integer from 2 to 6 (a boolean is not an integer); a `key` outside section
+  6's key syntax, or a key whose shape the tools fix (`id`, `title`,
+  `status`, `created`, `closed`, `blocked_by`, `priority`, `type`); and two
+  roles at the same level that one heading could realize — a string of one
+  equal to a string of the other, or beginning with it where the other's
+  role matches by prefix.
+- No `[issues.roles]`, or an empty one, changes nothing. The table is part of
+  `[issues]` and parsed by `issues-view`'s table spec, so every tool that
+  loads the file validates it.
+
+**Reading a body.** The body is the text after the frontmatter, with CRLF
+read as LF. The reader is a strict subset of CommonMark with GitHub's task
+list items, written for this tool as the frontmatter reader is (section 6),
+in the core module `markdown.py`:
+
+- Fenced code is skipped: no heading, list item or task mark is read inside
+  it. A fence opens at a line whose text, after any leading whitespace,
+  begins with three or more backticks or tildes — unless a backtick fence's
+  rest of line holds a backtick — and closes at a line of the same character,
+  at least as long, with nothing after it but whitespace; a fence left open
+  runs to the end of the body. This is the rule `link-check` applies today
+  (section 9). `markdown.py` holds it once, and `link-check` and the
+  `field-or-h1` title of section 7 read through it too.
+- An HTML comment is skipped the same way: from a line that begins, after
+  leading whitespace, with `<!--`, to the line that holds the matching
+  `-->`. Templates keep examples in comments, and an example task is not a
+  task. (`link-check` keeps reading anchors as it does today.)
+- Headings are ATX headings outside fenced code and comments: one to six `#`
+  after at most three spaces, followed by a space, a tab or the end of the
+  line. Setext headings are not read as sections, as `link-check` does not
+  read them as anchors.
+- A section runs from its heading to the next heading whose level number is
+  the same or lower, to the next heading that realizes another declared
+  role, or to the end of the body. Sub-headings inside it that realize no
+  role belong to it, and so do their task items. A role may be realized by
+  several sections of one item — two `## Acceptance Criteria` headings, or
+  several dated headings matched by a prefix — and each is reported, in the
+  order of the document.
+- A task item is a list item (`-`, `*` or `+`, or a number followed by `.`
+  or `)`, after the indentation that places it) whose content begins with a
+  bracketed mark followed by a space or a tab. Its state is `open` for a
+  space, `done` for `x` or `X`, and `other` for one character that is
+  neither a letter, a digit nor whitespace (`[~]`, `[-]`, `[/]`); the mark is
+  kept and not interpreted (Open questions: marks a repository declares). A
+  list item whose bracket holds anything else (`[1]`, `[ab]`) is not a task
+  item.
+- Nesting follows CommonMark's list indentation: a list item belongs under
+  the nearest preceding list item whose content column its marker reaches;
+  a tab advances to the next multiple of four columns. A task item's parent
+  is its nearest ancestor that is a task item; plain list items between are
+  transparent, and a task item without a task ancestor is at the top level
+  of its section.
+- A task item's `text` is its first line after the mark, joined by single
+  spaces with the lines that continue the same paragraph — indented to its
+  content column, or lazy continuation lines — up to a blank line, a list
+  item or a heading. Later paragraphs of the item and plain list items under
+  it are not part of its `text`; they stay in the section's text. Every
+  other line of the section (prose, a plain list item, a struck-through
+  step) is not a task item.
+
+**Conformance criterion.** For every item of the current consumers'
+trackers, the headings and task items the reader finds, with their nesting
+and state, equal those that a reference CommonMark parser with the task list
+extension finds — the reference used only in tests, chosen at
+implementation. The permitted differences are listed and each traces to a
+rule above: setext headings; the `other` state, which the reference does not
+read as a task; a fence indented four or more spaces, which the reference
+reads as indented code; HTML blocks other than comments; and task items
+inside block quotes, which this reader does not read. The comparison runs
+over anonymised copies of the consumers' items, as the reader's conformance
+test does (Tests).
+
+**Children.** A `parent` value is one bare item id of the same tracker; an
+absent key, a null value and an empty string all mean no parent. The value
+resolves when an item read in the same run has that id and is not the item
+itself. A value that resolves to no item — an item of another repository, a
+typo, an item that is gone — is reported with the value as written and a
+reason, never dropped. An item's children are the items whose `parent`
+resolves to it, in every status, in id order. Only direct children are
+listed and no chain is walked, so a cycle is printed as written and harms
+nothing. An item that section 7 does not load — under `read = "tracked"` an
+untracked one, under `read = "worktree"` one whose problems are warnings
+because it is untracked — is absent from `items` and from every `children`,
+and section 7's warning names it.
+
+**`issues-roles`.**
+
+```sh
+mgtk-repo-utils issues-roles              # every item, in id order
+mgtk-repo-utils issues-roles <id>...      # these items, in the order given
+```
+
+It lists and reads every item as `issues-view` does — section 5's listing
+under `read`, section 6's reader, the layout and frontmatter checks of
+section 7 — whatever ids are given, since children and resolution need them
+all; the ids select what is printed. It prints one JSON object on standard
+output:
+
+```json
+{
+  "schema": 1,
+  "declared": ["acceptance_criteria", "parent", "steps"],
+  "items": [
+    {
+      "id": "20260101_example",
+      "path": "issues/items/20260101_example.md",
+      "title": "An example item",
+      "status": "open",
+      "roles": {
+        "acceptance_criteria": [
+          {
+            "line": 24,
+            "heading": "Acceptance Criteria",
+            "tasks": [
+              {"line": 26, "state": "done", "mark": "x", "text": "The first condition", "tasks": []},
+              {"line": 27, "state": "open", "mark": " ", "text": "The second condition", "tasks": []}
+            ],
+            "text": "\n- [x] The first condition\n- [ ] The second condition\n\n"
+          }
+        ],
+        "parent": {"value": "20251201_umbrella", "resolved": true},
+        "steps": []
+      },
+      "children": [],
+      "undeclared": [
+        {"line": 29, "shapes": ["dated-entries"]}
+      ]
+    }
+  ]
+}
+```
+
+- `schema` is the number of this output's schema, 1 from 0.4.0 (below).
+  `declared` lists the declared role keys, sorted. A reader tests
+  `declared` to know which entries of `roles`, and whether `children`, are
+  present.
+- Each item has `id`, `path` (relative to the root), `title` and `status`,
+  as section 7 reads them.
+- `roles` has one entry per declared role and no other. A heading role is a
+  list of sections, each with `line` (the heading's line in the file,
+  counted from 1), `heading` (the heading's full text, as defined under
+  Declaration — not the declared string it matched), `tasks` and `text`.
+  `tasks` holds the section's top-level task items in order, each with
+  `line`, `state` (`open`, `done` or `other`), `mark` (the character
+  between the brackets), `text` and its own nested `tasks`. `text` is the
+  section's lines after its heading line, verbatim — blank lines, fenced
+  code, comments and sub-sections that belong to it included — each ending
+  with a newline. An empty list means that the role is declared and this
+  item has no such section. A key role is `null` when the item has no
+  value, and otherwise `{"value": …, "resolved": …}`, with `"reason"` —
+  `"self"` or `"no-item"` — when it does not resolve.
+- `children` is present when `parent` is declared: the ids of the item's
+  children, in id order.
+- `undeclared` lists the item's level-2 sections that realize no declared
+  role and have a recognisable shape, each with `line` and `shapes`, in
+  this order of shapes: `checklist` when it holds a task item whose state
+  is `open` or `done`, and `dated-entries` when it holds a list item or a
+  sub-heading whose text begins with a valid `YYYY-MM-DD` date, bare or
+  wrapped in `*`, `**`, `_` or `__`. A section is measured over its extent,
+  as above. Text before the first level-2 heading is not a section and is
+  never reported. The heading's text is not given: a reader that wants the
+  part asks the repository to declare its role rather than mapping headings
+  itself. A repository without `[issues.roles]` gets every such section
+  here, which shows what it could declare.
+
+Exit codes follow section 3. `0`: the object is printed. `1`: a layout or
+frontmatter problem of section 7 (steps 1 and 2) in any item read — even one
+not asked for, as `check` would fail on it too. The problems go to standard
+error in section 3's report format, and nothing is printed on standard
+output, so that a reader never parses a partial result (as `resolve --format
+json` does, section 14). The state of the generated views (section 7, step
+3) is not read. `2`: a usage or configuration error, including an id that
+names no item, an id given twice, and a missing `[issues]` table. Every
+warning goes to standard error and leaves the exit code as it is.
+`issues-roles` is not a step of `check` and has no hook: it is a reader's
+command, and what it reads — the items' frontmatter, the declared `parent`
+key among it, and the declaration, which every tool validates on loading —
+is checked by `issues-view --check`.
+
+**The schema number.** `schema` changes when a field is removed or renamed,
+or when a field's meaning or shape changes. It does not change when a field,
+a role key or a value of an enumerated field (`state`, `shapes`, `reason`)
+is added: a reader ignores fields it does not know and treats an unknown
+value as unknown, not as an error. An added shape can therefore make a
+section appear in `undeclared` under the same number. A role key added
+later arrives with a release, and with `requires` in the configuration that
+declares it. A change of `schema` is a breaking change (`feat!:`, section
+12).
+
+**What it does not do.** It does not read the content of a section beyond
+its task items and text, judge whether a criterion holds or a step is done
+in fact, read the template, look outside the repository, or check that each
+item has its declared sections (Open questions). Placement: `issues-roles`
+is a second tool of the `issues-view` package, sharing `[issues]` as
+`resolve` and `clone` share `[clone]`; `markdown.py` takes the fence and
+heading rules out of `link-check` and the title fallback out of
+`issues-view` into core, since core imports no tool and no tool another
+(section 1). For the `field-or-h1` title this changes two edge cases, which
+the release notes: a backtick fence whose rest of line holds a backtick no
+longer opens a fence, and a line that repeats a fence's marker with text
+after it no longer closes one.
+
 ## Configuration archetypes
 
 Each consumer's own configuration lives in that consumer; this list only shows
@@ -1927,6 +2409,27 @@ For the clone tools (sections 13 to 17):
   test no longer restricts it; the hidden-PyYAML tests stay as the test of
   the error path.
 - Clone tests use local bare repositories as URLs; no test uses the network.
+- Roles (revision 7): the conformance criterion of section 18 over
+  anonymised copies of the consumers' items; one fixture per configuration
+  error of section 18, including two roles whose strings overlap under
+  prefix matching; exact and prefix matches, levels, a closing `#`
+  sequence and `## C#`, a heading that only contains the words (not
+  matched), two sections for one role, a sub-heading inside a section, and a
+  declared role's heading nested in another's section; task items with
+  `[x]`, `[X]`, `[ ]`, `[~]` and `[1]` (not a task), nested by content column
+  with spaces and with tabs, under a plain list item, with continuation and
+  lazy lines and a second paragraph, inside fenced code and inside an HTML
+  comment (not read); a `parent` that resolves, names its own item, names no
+  item, is empty, is absent, is rejected by the reader (reported by
+  `issues-view --check` as well), and sits on an untracked item under each
+  `read`; children in id order across statuses; `undeclared` with each shape,
+  with none, and with only `other` tasks; ids that select output while every
+  item is read; an id that names no item and an id given twice (exit 2); a
+  frontmatter problem in an item not asked for (exit 1, nothing on standard
+  output); a stale view, which does not count; a configuration without
+  `[issues.roles]`; `link-check`'s tests unchanged once its rules live in
+  `markdown.py`, and the two edge cases of the `field-or-h1` title that
+  change.
 
 ## Risks and mitigations
 
@@ -1950,6 +2453,10 @@ For the clone tools (sections 13 to 17):
 | A copy becomes a place that handles credentials | Low | High | No option or key takes one; the environment passes through; a test records what the git calls receive |
 | Configuration grows to fit one registry's routing | Medium | Medium | Routing and the selection sets are values (`root.by`, `defaults`, the conditions of `sets`), implemented when the first registry that needs them adopted the tools (revision 6) |
 | `check` fails where PyYAML is absent | Low from mgtk-repo-utils 0.1.0 (a declared dependency); Medium at adoption of 0.3.x | Low | Only with `[clone]`; exit 2 names the remedy; `check` still runs the other tools and `pin` |
+| A heading renamed in the items but not in the declaration leaves its role empty without an error (revision 7) | Medium | Medium | An empty list tells a declared role apart from an undeclared one, and the renamed section appears under `undeclared` with its shape; a check that declared headings exist comes when a repository wants it gated (Open questions) |
+| The body reader disagrees with GitHub's rendering (revision 7) | Medium | Medium | A strict subset with fenced code and comments skipped; the conformance test of section 18 against a reference parser over all consumers' items, with its differences listed and each traced to a rule |
+| The output contract must change after readers depend on it (revision 7) | Medium | Medium | Only the three roles whose shape the trackers already share are published; additions keep `schema`; a change of meaning or shape raises it as a breaking change |
+| A consumer's counts change when `issues-roles` replaces its copied reader (revision 7) | High where fenced code holds task lines | Low | The difference is the copied reader's miscount; the consumer compares the two outputs once, in the commit that removes the script |
 
 ## Rollout
 
@@ -2036,6 +2543,24 @@ Routing, sets and read-only queries (revision 6):
     `resolve`/`clone` and retires its own; the one difference by design
     stays: its scripts created a missing root, and `clone` does not.
 
+Role declarations (revision 7):
+
+14. Move the recognition of fenced code and headings from `link-check`, and
+    the title fallback's from `issues-view`, into core's `markdown.py`, with
+    `link-check`'s tests unchanged; implement the comment skipping and the
+    task item reader, `[issues.roles]` in `issues-view`'s table spec, the
+    read of a declared `parent` key and `issues-roles`, with the tests
+    above, on one feature branch. Its commits are `feat(issues-roles):` and
+    `refactor(link-check):`, and a `fix(issues-view):` whose body names the
+    two edge cases of the title fallback, as section 12 asks of a change to
+    generated output; release-please releases 0.4.0. The item that asked
+    stays open until then.
+15. A consumer that adopts it first runs `issues-roles` without
+    `[issues.roles]` to see which sections carry a shape, then declares its
+    roles, sets `requires = "0.4"`, and removes its copy of the reader in the
+    same commit, comparing the two outputs once. Which consumers adopt, and
+    when, is tracked by the consumers.
+
 ## Open questions
 
 - Whether `verify` should also accept a list of intentional local
@@ -2083,9 +2608,66 @@ Routing, sets and read-only queries (revision 6):
   `GIT_CONFIG_COUNT`, then sets `GIT_DIR` to the other repository; the tool
   uses `-C <dest>` instead of setting `GIT_DIR`. git 2.56.0 lists 15 names for
   `--local-env-vars`; `GIT_CONFIG_COUNT` joined the list in 2.31.
+- Parts of the role request that revision 7 defers (section 18), each with
+  the event that brings it into a revision:
+  - A dated log: when a reader consumes log entries — a request, or a second
+    copy of parsing logic in a consumer. The two measured layouts, a list
+    item and a sub-heading that begin with a date (the date possibly
+    emphasised), are the candidates for its reading; whether a repository
+    mixes them is measured then.
+  - Decisions: when two repositories converge on one layout for an entry.
+    Entries headed by an item-local id are one repository's convention today
+    (Non-goals: repository-specific conventions).
+  - Checklist marks a repository declares, as the Obsidian Tasks plugin lets
+    a vault do: when a repository asks. Until then another mark is reported
+    as `other`, with the mark kept.
+  - A check that every item has its declared sections, at a severity the
+    repository chooses: when a repository wants to gate commits on it. It
+    then needs a cut-off for items written before the declaration, such as a
+    creation date or a status scope.
+  - Parents in another repository: at the first frontmatter value that names
+    an item elsewhere. The design would start from this principle. Two
+    notions of "the same repository" answer two questions and stay apart.
+    Section 16's URL equality asks where bytes come from before a pull, and
+    stays conservative: port kept, SSH user compared, path case kept. A
+    relation's repository is a name matched within a closed set — the
+    repositories the reader is pointed at, never a survey of the disk — so
+    it can match loosely (host, owner and name case-folded, user and port
+    dropped, as the GitHub CLI does) and report a value that matches none,
+    or a name that two repositories of the set share. Whether a repository's
+    name comes from its remote, or from a declared name with the remote as a
+    fallback — which would settle a repository with no remote or several,
+    and a renamed one by an alias — is decided then. The two notions share
+    one URL parser and keep two named comparisons.
+- Whether `resolve --format json` should carry a schema number as the
+  output of `issues-roles` does (section 18). Its fields have not changed
+  since revision 6; a number would let a reader tell a later change apart.
 
 ## Revision history
 
+- 2026-12-20, revision 7: role declarations and `issues-roles`, designed for
+  0.4.0 at the request of an item filed from outside the tool's own work
+  (issue `20261218_work-record-role-declaration-and-projection`), not
+  implemented. Goals gain reading an item's parts through one
+  implementation, and the per-repository differences include the headings
+  and keys that realize roles; Non-goals gain interpreting what an item
+  says. The background of role declarations, with its measurements over the trackers of
+  33 consumer repositories and its precedent; alternatives N to S; the
+  chosen approach; section 18 (the role keys `acceptance_criteria`, `steps`
+  and `parent`, `[issues.roles]`, the body reader and its conformance
+  criterion, children from parents within one repository, the JSON output
+  and its schema number). Sections 1, 3, 4, 5, 6, 9 and 12, tests, risks,
+  rollout steps 14 and 15 and the open questions follow; section 12 gains a
+  dated correction (adding a subcommand or an option is a `feat:`, as 0.2.0
+  practised). An independent review before commit added the fence and
+  comment rules, the nesting and text rules, the configuration errors and the
+  schema rule for enumerated values to section 18, read the declared
+  `parent` in `issues-view --check` too, and moved the title fallback onto
+  the shared reader. Taking the request
+  on with these three roles, and deferring the dated log, decisions,
+  declared marks, parents in other repositories and the heading check to
+  named events, was decided with the maintainer, against declining,
+  acceptance criteria alone and the whole request at once.
 - 2026-12-08, revision 6.3: section 12 — the release pull request is merged
   only when it carries a `feat:` or a `fix:`, and otherwise stays open. This
   writes down the practice since 0.2.0, which had been visible only in the
