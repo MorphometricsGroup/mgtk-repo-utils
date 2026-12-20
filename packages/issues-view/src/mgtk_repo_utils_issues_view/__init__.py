@@ -15,11 +15,13 @@ from pathlib import Path
 from mgtk_repo_utils import frontmatter
 from mgtk_repo_utils.config import Config, add_common_options, load_for_tool
 from mgtk_repo_utils.files import list_files, list_untracked
+from mgtk_repo_utils.markdown import outside_fences
 from mgtk_repo_utils.report import ERROR, WARNING, Report, ToolError, message, severity_for
 from mgtk_repo_utils.tool import Tool
 
 from .config import TABLE, IssuesConfig, ViewConfig
 from .messages import MESSAGES
+from .roles import main as _roles_main
 
 TOOL = "issues-view"
 
@@ -30,7 +32,6 @@ def issues_config(config: Config) -> IssuesConfig:
     return cfg
 EMPTY_CELL = "—"
 ASCII_SPACE_RUN = re.compile(r"[ \t\r\n\f\v]+")
-FENCE = re.compile(r"(`{3,}|~{3,})")
 # Shapes of the keys with a fixed meaning; any other key a view or on_terminal names is `any`.
 KNOWN_SHAPES = {
     "status": frontmatter.SCALAR,
@@ -53,6 +54,8 @@ class Item:
     status: str
     title: str
     values: dict[str, frontmatter.Value]
+    body: list[str] = field(default_factory=list)  # the lines after the frontmatter
+    body_line: int = 1  # file line number of body[0]
 
 
 @dataclass
@@ -97,22 +100,17 @@ def shapes_for(cfg: IssuesConfig) -> dict[str, str]:
         keys.add("type")
     if cfg.closed_only_when_terminal:
         keys.add("closed")
-    return {key: KNOWN_SHAPES.get(key, frontmatter.ANY) for key in keys}
+    shapes = {key: KNOWN_SHAPES.get(key, frontmatter.ANY) for key in keys}
+    for role in cfg.roles:
+        if role.key:
+            shapes[role.key] = frontmatter.SCALAR  # a key a view also names is read as a scalar
+    return shapes
 
 
 def first_heading(body: list[str]) -> str | None:
-    """The first `# ` heading outside fenced code."""
-    fence: tuple[str, int] | None = None
-    for line in body:
-        match = FENCE.match(line.lstrip())
-        if match:
-            marker = match.group(1)
-            if fence is None:
-                fence = (marker[0], len(marker))
-            elif marker[0] == fence[0] and len(marker) >= fence[1]:
-                fence = None
-            continue
-        if fence is None and line.startswith("# ") and line[2:].strip():
+    """The first `# ` heading outside fenced code (the fence rule is section 18's)."""
+    for _, line in outside_fences(body):
+        if line.startswith("# ") and line[2:].strip():
             return line[2:].strip()
     return None
 
@@ -127,14 +125,16 @@ class _Run:
         base = self.cfg.dir.strip("/")
         self.base = "" if base in ("", ".") else base + "/"
         self.untracked: set[str] = set()
+        # Items with a problem that is only a warning because the item is untracked.
+        self.demoted: set[str] = set()
 
     def severity(self, path: str) -> str:
         """Severity of a problem in `path`: relaxed while the file is untracked."""
         return severity_for(self.cfg.untracked) if path in self.untracked else ERROR
 
-    def execute(self) -> tuple[list[str], int]:
-        cfg = self.cfg
-        listing = list_files(self.root, cfg.read)
+    def read_items(self) -> list[Item]:
+        """List and read every item, with the layout and frontmatter checks (section 7, steps 1, 2)."""
+        listing = list_files(self.root, self.cfg.read)
         for path in listing.missing:
             if path.startswith(self.base):
                 self.report.warn("tracked-missing", path)
@@ -146,7 +146,11 @@ class _Run:
             if path not in read_set:
                 self.report.warn("untracked-item", path)
         loaded = [self.load_item(p) for p in item_paths if p in read_set]
-        items = [item for item in loaded if item is not None]
+        return [item for item in loaded if item is not None]
+
+    def execute(self) -> tuple[list[str], int]:
+        cfg = self.cfg
+        items = self.read_items()
         views = self.prepare_views(items)
         written = 0
         diffs: list[str] = []
@@ -218,6 +222,7 @@ class _Run:
             text = (self.root / path).read_bytes().decode("utf-8")
         except UnicodeDecodeError as exc:
             self.report.add(severity, "file-unreadable", path, detail=exc.reason)
+            self.demoted.add(path)
             return None
         fm = frontmatter.parse(text, shapes_for(cfg))
         for problem in fm.problems:
@@ -225,6 +230,8 @@ class _Run:
                 msg_id, level = f"fm-{problem.rule}-unread", WARNING
             else:
                 msg_id, level = f"fm-{problem.rule}", severity
+                if level == WARNING:
+                    self.demoted.add(path)
             self.report.add(level, msg_id, path, problem.line, key=problem.key)
         if not fm.present:
             return None
@@ -235,7 +242,7 @@ class _Run:
         status = values.get("status")
         if not isinstance(status, str) or not status:
             return None
-        return Item(stem, path, rel, status, title, values)
+        return Item(stem, path, rel, status, title, values, fm.body, fm.body_line)
 
     def check_item(self, path: str, stem: str, fm: frontmatter.Frontmatter, severity: str) -> str:
         """Run the frontmatter checks of section 7; returns the item's title."""
@@ -245,6 +252,8 @@ class _Run:
 
         def fail(msg_id: str, **params: object) -> None:
             self.report.add(severity, msg_id, path, **params)
+            if severity == WARNING:
+                self.demoted.add(path)
 
         if "id" not in rejected:
             ident = values.get("id")
@@ -613,3 +622,6 @@ TOOL_SPEC = Tool(
     check=lambda config: run(config, write=False),
     check_order=10,
 )
+
+# Shares `[issues]` with `issues-view`; never a step of `check` (design section 18).
+ROLES = Tool(name="issues-roles", table=TABLE, messages=MESSAGES, main=_roles_main)

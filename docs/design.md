@@ -1,6 +1,6 @@
 # mgtk-repo-utils — design
 
-Status: revision 7 (2026-12-20), current for mgtk-repo-utils from 0.1.1; the
+Status: revision 7.1 (2026-12-20), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
 released in 0.2.0, and the warning of section 7 for an untracked item
 (revision 6.2) in 0.3.0. Revision 6.3 changes the release process only.
@@ -2160,9 +2160,9 @@ in the core module `markdown.py`:
   spaces with the lines that continue the same paragraph — indented to its
   content column, or lazy continuation lines — up to a blank line, a list
   item or a heading. Later paragraphs of the item and plain list items under
-  it are not part of its `text`; they stay in the section's text. Every
-  other line of the section (prose, a plain list item, a struck-through
-  step) is not a task item.
+  it are not part of its `text`. Every other line of the section (prose, a
+  plain list item, a struck-through step) is not a task item, and is not
+  printed (revision 7.1; Open questions).
 
 **Conformance criterion.** For every item of the current consumers'
 trackers, the headings and task items the reader finds, with their nesting
@@ -2220,8 +2220,7 @@ output:
             "tasks": [
               {"line": 26, "state": "done", "mark": "x", "text": "The first condition", "tasks": []},
               {"line": 27, "state": "open", "mark": " ", "text": "The second condition", "tasks": []}
-            ],
-            "text": "\n- [x] The first condition\n- [ ] The second condition\n\n"
+            ]
           }
         ],
         "parent": {"value": "20251201_umbrella", "resolved": true},
@@ -2245,13 +2244,11 @@ output:
 - `roles` has one entry per declared role and no other. A heading role is a
   list of sections, each with `line` (the heading's line in the file,
   counted from 1), `heading` (the heading's full text, as defined under
-  Declaration — not the declared string it matched), `tasks` and `text`.
-  `tasks` holds the section's top-level task items in order, each with
-  `line`, `state` (`open`, `done` or `other`), `mark` (the character
-  between the brackets), `text` and its own nested `tasks`. `text` is the
-  section's lines after its heading line, verbatim — blank lines, fenced
-  code, comments and sub-sections that belong to it included — each ending
-  with a newline. An empty list means that the role is declared and this
+  Declaration — not the declared string it matched) and `tasks`. `tasks`
+  holds the section's top-level task items in order, each with `line`,
+  `state` (`open`, `done` or `other`), `mark` (the character between the
+  brackets), `text` and its own nested `tasks`. The section's own text is
+  not printed (revision 7.1; Open questions). An empty list means that the role is declared and this
   item has no such section. A key role is `null` when the item has no
   value, and otherwise `{"value": …, "resolved": …}`, with `"reason"` —
   `"self"` or `"no-item"` — when it does not resolve.
@@ -2294,7 +2291,7 @@ declares it. A change of `schema` is a breaking change (`feat!:`, section
 12).
 
 **What it does not do.** It does not read the content of a section beyond
-its task items and text, judge whether a criterion holds or a step is done
+its task items, judge whether a criterion holds or a step is done
 in fact, read the template, look outside the repository, or check that each
 item has its declared sections (Open questions). Placement: `issues-roles`
 is a second tool of the `issues-view` package, sharing `[issues]` as
@@ -2639,12 +2636,23 @@ Role declarations (revision 7):
     fallback — which would settle a repository with no remote or several,
     and a renamed one by an alias — is decided then. The two notions share
     one URL parser and keep two named comparisons.
+- A section's text, verbatim, in the output of `issues-roles` (section 18;
+  deferred by revision 7.1): when a reader asks for what lies in a role's
+  section beyond its task items — a struck-through step, a note under the
+  criteria. Revision 7 had it as a field of every section; no reader needed
+  it yet, and a field added later keeps the schema number, while one
+  removed after release would change it.
 - Whether `resolve --format json` should carry a schema number as the
   output of `issues-roles` does (section 18). Its fields have not changed
   since revision 6; a number would let a reader tell a later change apart.
 
 ## Revision history
 
+- 2026-12-20, revision 7.1: section 18 — a section's verbatim text leaves
+  the output of `issues-roles` and becomes an open question, decided with
+  the maintainer when the implementation was planned: no reader needs it
+  yet, and adding it later keeps the schema number while removing it after
+  release would not. The task items' own `text` stays.
 - 2026-12-20, revision 7: role declarations and `issues-roles`, designed for
   0.4.0 at the request of an item filed from outside the tool's own work
   (issue `20261218_work-record-role-declaration-and-projection`), not

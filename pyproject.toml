@@ -21,13 +21,18 @@ mgtk-repo-utils = "mgtk_repo_utils_cli:main"
 # moves to another repository; until then they ship together.
 [project.entry-points."mgtk_repo_utils.tools"]
 issues-view = "mgtk_repo_utils_issues_view:TOOL_SPEC"
+issues-roles = "mgtk_repo_utils_issues_view:ROLES"
 freeze-lint = "mgtk_repo_utils_freeze_lint:TOOL_SPEC"
 link-check = "mgtk_repo_utils_link_check:TOOL_SPEC"
 resolve = "mgtk_repo_utils_clone:RESOLVE"
 clone = "mgtk_repo_utils_clone:CLONE"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "markdown-it-py>=4.4.0",
+    "mdit-py-plugins>=0.8.0",
+    "pytest",
+]
 
 [build-system]
 requires = ["hatchling"]
