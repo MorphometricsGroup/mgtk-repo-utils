@@ -79,6 +79,7 @@ Points for the design to settle: the case of owner and repository names in the n
   - decision D1 (Take on role declarations and a read-only projection of items by role, starting with acceptance criteria and steps read as checklists and the parent read from the frontmatter, with children listed within one repository; defer the other parts until a named trigger occurs): added
 - 2026-12-20: the implementation of design rollout step 14 planned; the design's section 18 follows D2 (revision 7.1), and the reference parser for the conformance check is markdown-it-py with its task list plugin, as a development dependency.
   - decision D2 (Leave a section's verbatim text out of the first release of `issues-roles`, and add it when a reader asks for it): added
+- 2026-12-20: design rollout step 14 implemented on a feature branch, for 0.4.0 — fence and heading recognition moved into core's `markdown.py` and shared by `link-check` and the `field-or-h1` title (two edge cases of the title change), `[issues.roles]` with its configuration errors, the declared parent read by `issues-view`, and `issues-roles`. 1118 tests pass. The conformance report over the 867 items of the 33 consumer trackers on the maintainer's machine found no mismatch with markdown-it-py and 10 permitted differences, all tasks marked `[~]`. Not released yet.
 
 ## References
 
