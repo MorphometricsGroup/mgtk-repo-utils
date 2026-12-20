@@ -1,11 +1,11 @@
 # mgtk-repo-utils — design
 
-Status: revision 7.1 (2026-12-20), current for mgtk-repo-utils from 0.1.1; the
+Status: revision 7.2 (2026-12-20), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
-released in 0.2.0, and the warning of section 7 for an untracked item
-(revision 6.2) in 0.3.0. Revision 6.3 changes the release process only.
-Revision 7 designs role declarations and the `issues-roles` command (section
-18) for 0.4.0; they are not implemented.
+released in 0.2.0, the warning of section 7 for an untracked item
+(revision 6.2) in 0.3.0, and the role declarations and the `issues-roles`
+command of section 18 (revisions 7 and 7.1) in 0.4.0. Revision 6.3 changes
+the release process only, and revision 7.2 corrects section 12.
 mgtk-repo-utils is the successor of **repo-kit**
 (`MorphometricsGroup/repo-kit`, releases 0.1.0 to 0.3.0, which shipped as a
 copy committed into each consumer); this document continues repo-kit's design
@@ -1507,6 +1507,21 @@ the commit a second time.
   CHANGELOG; consumers regenerate in the same commit that moves the pin.
   **Revision 5.3:** the mark is the commit's body, which release-please
   carries into the CHANGELOG entry.
+  **Correction (2026-12-20, revision 7.2).**
+  - *Claimed:* that release-please carries a commit's body into the
+    CHANGELOG entry, so a body saying that a change alters generated output
+    marks the release (also in the bullet on Conventional Commits above).
+  - *Contradicted by:* the release pull request of 0.4.0 (#13). Its entry
+    for `fix(issues-view)` (5e5ecc0) shows the subject only, while the body
+    named the two edge cases of the title fallback that change; none of the
+    12 entries in `CHANGELOG.md` from 0.1.1 to 0.3.0 shows a body either.
+  - *Now holds:* the mark is in the subject, the only part of a commit that
+    release-please writes into the entry. A commit that changes generated
+    output says so in its subject (`fix(issues-view): change generated
+    titles in two fenced edge cases`), and its body gives the detail for the
+    history. 0.4.0 carries the mark in the body only; no consumer on the
+    maintainer's machine sets `title = "field-or-h1"`, so no view of theirs
+    changed.
 - A release that adds, removes or renames a distribution, a hook id, a
   subcommand or an option lists it in CHANGELOG; a consumer follows in the
   commit that moves its pin. (Until 0.3.x this bullet listed payload files.)
@@ -2648,6 +2663,11 @@ Role declarations (revision 7):
 
 ## Revision history
 
+- 2026-12-20, revision 7.2: section 12 — a dated correction: release-please
+  writes a commit's subject into the CHANGELOG entry and not its body, so a
+  change to generated output says so in its subject. Found in the release
+  pull request of 0.4.0, whose title-fallback fix carried the mark in its
+  body only.
 - 2026-12-20, revision 7.1: section 18 — a section's verbatim text leaves
   the output of `issues-roles` and becomes an open question, decided with
   the maintainer when the implementation was planned: no reader needs it
