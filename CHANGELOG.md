@@ -8,6 +8,26 @@ a breaking change (`!`), and only a large one gets a page under
 0.1.0 to 0.3.0); its history stays there, and moving a consumer from it is
 [docs/migrations/from-repo-kit.md](docs/migrations/from-repo-kit.md).
 
+## [0.4.0](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.3.0...v0.4.0) (2026-12-20)
+
+
+### Features
+
+* **issues-roles:** print items by declared role as JSON ([da54a34](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/da54a34bdf44b9ae82ba4836d4112a55beda0cde))
+
+
+### Bug Fixes
+
+* **issues-view:** read the field-or-h1 title with the shared fence rule ([5e5ecc0](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/5e5ecc0d0d628c5433c339cc3d045aa96db06a71))
+
+
+### Documentation
+
+* **design:** revision 7 — role declarations and issues-roles ([29968d6](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/29968d62b33ee11a42143753b858614878fafabf))
+* **design:** revision 7.1 — defer the section text of issues-roles ([cabb12e](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/cabb12e9493bbd97a4e2184cb427235b98c94909))
+* **design:** state the releases that carry revisions 6 and 6.2 ([72de234](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/72de23466bc04f72278db2d46b22b8361530e8b3))
+* **design:** state when the release pull request is merged ([0b2fd0b](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/0b2fd0bb61c4f4f296ca920a64cbe6139f2a5ad1))
+
 ## [0.3.0](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.2.0...v0.3.0) (2026-10-19)
 
 
