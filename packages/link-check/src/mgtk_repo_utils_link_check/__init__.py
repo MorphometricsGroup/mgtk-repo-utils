@@ -13,6 +13,7 @@ from urllib.parse import unquote
 
 from mgtk_repo_utils.config import Config, add_common_options, load_for_tool
 from mgtk_repo_utils.files import list_files, list_untracked
+from mgtk_repo_utils.markdown import frontmatter_end, heading_level, outside_fences
 from mgtk_repo_utils.patterns import glob_regex
 from mgtk_repo_utils.report import ERROR, Report, ToolError, message, severity_for
 from mgtk_repo_utils.slug import heading_slugs
@@ -24,8 +25,6 @@ from .messages import MESSAGES
 TOOL = "link-check"
 MARKDOWN_SUFFIXES = (".md", ".markdown")
 SCHEME = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:")
-FENCE = re.compile(r"(`{3,}|~{3,})(.*)$")
-HEADING = re.compile(r" {0,3}#{1,6}(?:[ \t]|$)")
 DEFINITION = re.compile(r" {0,3}\[(?!\^)((?:[^\[\]\\]|\\.)+)\]:[ \t]*(<[^<>]*>|\S+)")
 HTML_ANCHOR = re.compile(
     r"<a\s[^>]*?\b(?:id|name)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"'>]+))", re.IGNORECASE
@@ -43,36 +42,6 @@ class Link:
 
 def is_markdown(path: str) -> bool:
     return path.lower().endswith(MARKDOWN_SUFFIXES)
-
-
-def frontmatter_end(lines: list[str]) -> int:
-    """Index after the closing `---` of a frontmatter block; 0 when there is none."""
-    if lines and lines[0].rstrip() == "---":
-        for index in range(1, len(lines)):
-            if lines[index].rstrip() == "---":
-                return index + 1
-    return 0
-
-
-def outside_fences(lines: list[str]) -> list[tuple[int, str]]:
-    """(index, line) for every line outside fenced code, fence lines excluded."""
-    kept: list[tuple[int, str]] = []
-    fence: tuple[str, int] | None = None
-    for index, line in enumerate(lines):
-        match = FENCE.match(line.lstrip())
-        if fence is None:
-            if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
-                fence = (match.group(1)[0], len(match.group(1)))
-            else:
-                kept.append((index, line))
-        elif (
-            match
-            and match.group(1)[0] == fence[0]
-            and len(match.group(1)) >= fence[1]
-            and not match.group(2).strip()
-        ):
-            fence = None
-    return kept
 
 
 def mask_code_spans(text: str) -> str:
@@ -203,7 +172,7 @@ def anchors_of(lines: list[str]) -> set[str]:
     """Heading slugs (github-slugger) and `<a id>` / `<a name>` values of a Markdown file."""
     start = frontmatter_end(lines)
     kept = [(i, line) for i, line in outside_fences(lines) if i >= start]
-    anchors = set(heading_slugs(line for _, line in kept if HEADING.match(line)))
+    anchors = set(heading_slugs(line for _, line in kept if heading_level(line) is not None))
     for _, line in kept:
         for match in HTML_ANCHOR.finditer(line):
             anchors.add(next(group for group in match.groups() if group is not None))
