@@ -102,17 +102,27 @@ def test_the_core_imports_no_tool_and_no_tool_imports_another():
 
 def test_every_entry_point_loads_a_tool_and_discovery_finds_them_all():
     points = list(entry_points(group=GROUP))
-    assert {p.name for p in points} == {"issues-view", "freeze-lint", "link-check", "resolve", "clone"}
+    assert {p.name for p in points} == {
+        "issues-view",
+        "issues-roles",
+        "freeze-lint",
+        "link-check",
+        "resolve",
+        "clone",
+    }
     tools = discover(points)
     assert all(isinstance(t, Tool) for t in tools.values())
     assert tools["resolve"].table is tools["clone"].table
     assert tools["clone"].check is None
+    assert tools["issues-roles"].table is tools["issues-view"].table
+    assert tools["issues-roles"].check is None
     assert [t.name for t in sorted(tools.values(), key=lambda t: (t.check_order, t.name))] == [
         "issues-view",
         "freeze-lint",
         "link-check",
         "resolve",
         "clone",
+        "issues-roles",
     ]
 
 

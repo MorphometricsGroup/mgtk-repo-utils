@@ -136,4 +136,51 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "`{name}` names status `{value}`, which is not in [issues.status]; use a configured status",
         "`{name}` の status `{value}` は [issues.status] にない．設定済みの status を使う",
     ),
+    "cfg-role-unknown": (
+        "`{name}` is not a role key of this release (known: {choices}); fix the typo, or use a "
+        "newer release if the role comes from one",
+        "`{name}` はこのリリースのロールキーではない（既知: {choices}）．綴りを直すか，"
+        "新しいリリースのロールなら新しいリリースを使う",
+    ),
+    "cfg-role-kind": (
+        "`{name}` does not belong to the role `{role}`, which is declared with `{expected}`; "
+        "remove it",
+        "`{name}` はロール `{role}` のキーではない（`{expected}` で宣言するロール）．取り除く",
+    ),
+    "cfg-role-heading": (
+        "`{name}` must be a string or a non-empty array of strings, none empty and none with "
+        "whitespace at either end (it could never match); fix the value",
+        "`{name}` は文字列か，空でない文字列の配列でなければならず，空文字列や前後に空白のある"
+        "文字列は含められない（決して一致しない）．値を直す",
+    ),
+    "cfg-role-level": (
+        "`{name}` must be an integer from 2 to 6, got {value}; use a heading level that "
+        "an item can hold below its title",
+        "`{name}` は 2 から 6 の整数でなければならない．{value} は不正．"
+        "item のタイトルの下に置ける見出しレベルにする",
+    ),
+    "cfg-role-key": (
+        "`{name}` must be a frontmatter key name ([A-Za-z_][A-Za-z0-9_-]*) that the tools do "
+        "not already read in a fixed shape (id, title, status, created, closed, blocked_by, "
+        "priority, type), got {value}; name another key",
+        "`{name}` は frontmatter のキー名（[A-Za-z_][A-Za-z0-9_-]*）で，ツールが形を固定している"
+        "キー（id，title，status，created，closed，blocked_by，priority，type）以外でなければ"
+        "ならない．{value} は不正．別のキーにする",
+    ),
+    "cfg-role-overlap": (
+        "the roles `{first}` and `{second}` at level {level} can both be realized by one heading "
+        "({a} and {b}); make their headings differ, so that no heading could belong to both",
+        "ロール `{first}` と `{second}` はレベル {level} で 1 つの見出しが両方に当たりうる"
+        "（{a} と {b}）．1 つの見出しがどちらにも当たらないよう，見出しを変える",
+    ),
+    "roles-id-duplicate": (
+        "the id `{id}` is given more than once; give each id once",
+        "id `{id}` が複数回指定されている．各 id は 1 回だけ指定する",
+    ),
+    "roles-id-unknown": (
+        "`{id}` names no item that was read (an untracked item is not read under "
+        '`read = "tracked"`); check the id',
+        "`{id}` は読んだ item のどれにも当たらない（`read = \"tracked\"` では追跡されていない "
+        "item は読まない）．id を確かめる",
+    ),
 }

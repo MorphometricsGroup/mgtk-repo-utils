@@ -13,6 +13,12 @@ from mgtk_repo_utils.tool import TableSpec
 SHOW_PARTS = ("counts", "active", "deferred")
 DEFAULT_ID_PATTERN = r"\d{8}_[a-z0-9-]+"
 MARKER_RE = re.compile(r"[a-z0-9-]+")
+KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")  # the frontmatter key syntax of section 6
+HEADING_ROLES = ("acceptance_criteria", "steps")
+KEY_ROLES = ("parent",)
+# Keys whose shape the tools fix (section 6); a role cannot read them as a scalar.
+FIXED_KEYS = ("id", "title", "status", "created", "closed", "blocked_by", "priority", "type")
+LEVELS = (2, 3, 4, 5, 6)
 
 
 @dataclass(frozen=True)
@@ -28,6 +34,17 @@ class ViewConfig:
     sort: tuple[str, ...]
     group_by: str
     empty: str
+
+
+@dataclass(frozen=True)
+class RoleConfig:
+    """A declared role (design section 18): a heading role has `headings`, a key role a `key`."""
+
+    name: str
+    headings: tuple[str, ...] = ()
+    prefix: bool = False  # `match = "prefix"`
+    level: int = 2
+    key: str = ""
 
 
 @dataclass(frozen=True)
@@ -52,6 +69,7 @@ class IssuesConfig:
     on_terminal: tuple[str, ...]
     closed_only_when_terminal: bool
     views: tuple[ViewConfig, ...]
+    roles: tuple[RoleConfig, ...] = ()
 
 
 
@@ -76,6 +94,7 @@ def _parse_issues(table: Table, lang: str) -> IssuesConfig:
     if views_table is not None:
         for file_name, raw_view in views_table.raw.items():
             views.append(_parse_view(file_name, raw_view, views_table, lang, known))
+    roles = _parse_roles(table, lang)
     return IssuesConfig(
         dir=table.string("dir", "issues"),
         items=table.string("items", "items"),
@@ -97,7 +116,99 @@ def _parse_issues(table: Table, lang: str) -> IssuesConfig:
         on_terminal=fields.strings("on_terminal", ()),
         closed_only_when_terminal=fields.boolean("closed_only_when_terminal", False),
         views=tuple(views),
+        roles=roles,
     )
+
+
+def _parse_roles(table: Table, lang: str) -> tuple[RoleConfig, ...]:
+    roles_table = table.table("roles", None)
+    if roles_table is None:
+        return ()
+    roles: list[RoleConfig] = []
+    for name, raw in roles_table.raw.items():
+        dotted = roles_table.dotted(name)
+        if name not in HEADING_ROLES + KEY_ROLES:
+            raise ConfigError(
+                message(
+                    lang,
+                    "cfg-role-unknown",
+                    name=dotted,
+                    choices=", ".join(HEADING_ROLES + KEY_ROLES),
+                )
+            )
+        entry = Table(raw, dotted, lang, ("heading", "match", "level", "key"))
+        if name in KEY_ROLES:
+            roles.append(_parse_key_role(name, entry, lang))
+        else:
+            roles.append(_parse_heading_role(name, entry, lang))
+    _check_overlaps(roles, lang)
+    return tuple(roles)
+
+
+def _parse_key_role(name: str, entry: Table, lang: str) -> RoleConfig:
+    for given in ("heading", "match", "level"):
+        if entry.has(given):
+            raise ConfigError(
+                message(lang, "cfg-role-kind", name=entry.dotted(given), role=name, expected="key")
+            )
+    if not entry.has("key"):
+        raise ConfigError(message(lang, "cfg-required", name=entry.dotted("key")))
+    key = entry.string("key", "")
+    if not KEY_RE.fullmatch(key) or key in FIXED_KEYS:
+        raise ConfigError(
+            message(lang, "cfg-role-key", name=entry.dotted("key"), value=repr(key))
+        )
+    return RoleConfig(name=name, key=key)
+
+
+def _parse_heading_role(name: str, entry: Table, lang: str) -> RoleConfig:
+    if entry.has("key"):
+        raise ConfigError(
+            message(lang, "cfg-role-kind", name=entry.dotted("key"), role=name, expected="heading")
+        )
+    if not entry.has("heading"):
+        raise ConfigError(message(lang, "cfg-required", name=entry.dotted("heading")))
+    raw = entry.raw["heading"]
+    headings = (raw,) if isinstance(raw, str) else raw
+    if (
+        not isinstance(headings, (list, tuple))
+        or not headings
+        or not all(isinstance(h, str) and h and h == h.strip() for h in headings)
+    ):
+        raise ConfigError(message(lang, "cfg-role-heading", name=entry.dotted("heading")))
+    match = entry.enum("match", "exact", ("exact", "prefix"))
+    level = entry.raw.get("level", 2)
+    if isinstance(level, bool) or not isinstance(level, int) or level not in LEVELS:
+        raise ConfigError(
+            message(lang, "cfg-role-level", name=entry.dotted("level"), value=repr(level))
+        )
+    return RoleConfig(
+        name=name, headings=tuple(headings), prefix=match == "prefix", level=level
+    )
+
+
+def _check_overlaps(roles: list[RoleConfig], lang: str) -> None:
+    """Two roles at one level must not both be realized by one heading (section 18)."""
+    for i, first in enumerate(roles):
+        for second in roles[i + 1 :]:
+            if not first.headings or not second.headings or first.level != second.level:
+                continue
+            for a in first.headings:
+                for b in second.headings:
+                    if a == b or (second.prefix and a.startswith(b)) or (
+                        first.prefix and b.startswith(a)
+                    ):
+                        raise ConfigError(
+                            message(
+                                lang,
+                                "cfg-role-overlap",
+                                first=first.name,
+                                second=second.name,
+                                a=repr(a),
+                                b=repr(b),
+                                level=first.level,
+                            )
+                        )
 
 
 def _parse_view(
@@ -178,5 +289,6 @@ KEYS = (
     "status",
     "fields",
     "views",
+    "roles",
 )
 TABLE = TableSpec("issues", KEYS, _parse_issues)

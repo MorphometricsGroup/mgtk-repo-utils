@@ -567,3 +567,105 @@ def test_dir_is_id_or_url(tmp_path):
 def test_sources_must_be_an_array_of_tables(tmp_path):
     text = CLONE.replace("[[clone.sources]]", "[clone.sources]", 1)
     assert "`clone.sources` must be an array of tables" in fail(tmp_path, text)
+
+
+# --- [issues.roles] (design section 18) -------------------------------------------------------
+
+
+def roles(tmp_path: Path, body: str):
+    return load_text(tmp_path, "schema = 1\n[issues]\n[issues.roles]\n" + body).table("issues").roles
+
+
+def test_no_roles_table_and_an_empty_one_declare_nothing(tmp_path):
+    assert load_text(tmp_path, "schema = 1\n[issues]\n").table("issues").roles == ()
+    assert roles(tmp_path, "") == ()
+
+
+def test_a_declared_heading_role_defaults_to_exact_matching_at_level_two(tmp_path):
+    (role,) = roles(tmp_path, 'steps = { heading = "Steps" }\n')
+    assert (role.name, role.headings, role.prefix, role.level) == ("steps", ("Steps",), False, 2)
+
+
+def test_a_heading_role_takes_a_list_a_match_and_a_level(tmp_path):
+    (role,) = roles(
+        tmp_path,
+        'acceptance_criteria = { heading = ["A", "B"], match = "prefix", level = 3 }\n',
+    )
+    assert (role.headings, role.prefix, role.level) == (("A", "B"), True, 3)
+
+
+def test_a_key_role_names_a_frontmatter_key(tmp_path):
+    (role,) = roles(tmp_path, 'parent = { key = "up" }\n')
+    assert (role.name, role.key) == ("parent", "up")
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ('decisions = { heading = "D" }\n', "is not a role key"),
+        ('log = { heading = "D" }\n', "is not a role key"),
+        ('children = { key = "c" }\n', "is not a role key"),
+        ("steps = {}\n", "issues.roles.steps.heading` is required"),
+        ("parent = {}\n", "issues.roles.parent.key` is required"),
+        ('steps = { heading = "S", key = "k" }\n', "issues.roles.steps.key"),
+        ('parent = { key = "k", heading = "S" }\n', "issues.roles.parent.heading"),
+        ('parent = { key = "k", level = 2 }\n', "issues.roles.parent.level"),
+        ('steps = { heading = "S", other = 1 }\n', "unknown key"),
+        ('steps = { heading = "" }\n', "none empty"),
+        ('steps = { heading = [] }\n', "none empty"),
+        ('steps = { heading = ["S", ""] }\n', "none empty"),
+        ('steps = { heading = " S" }\n', "none empty"),
+        ('steps = { heading = "S " }\n', "none empty"),
+        ("steps = { heading = 3 }\n", "none empty"),
+        ('steps = { heading = "S", match = "regex" }\n', "must be one of"),
+        ('steps = { heading = "S", level = 1 }\n', "from 2 to 6"),
+        ('steps = { heading = "S", level = 7 }\n', "from 2 to 6"),
+        ('steps = { heading = "S", level = true }\n', "from 2 to 6"),
+        ('steps = { heading = "S", level = "2" }\n', "from 2 to 6"),
+        ('parent = { key = "" }\n', "frontmatter key name"),
+        ('parent = { key = "a b" }\n', "frontmatter key name"),
+        ('parent = { key = "1a" }\n', "frontmatter key name"),
+        ("parent = { key = 3 }\n", "must be a string"),
+        ('parent = { key = "status" }\n', "frontmatter key name"),
+        ('parent = { key = "blocked_by" }\n', "frontmatter key name"),
+        ('steps = "Steps"\n', "must be a table"),
+    ],
+)
+def test_role_declaration_errors_are_configuration_errors(tmp_path, body, expected):
+    assert expected in fail(tmp_path, "schema = 1\n[issues]\n[issues.roles]\n" + body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        'acceptance_criteria = { heading = "X" }\nsteps = { heading = ["Y", "X"] }\n',
+        'acceptance_criteria = { heading = "Done" }\nsteps = { heading = "Do", match = "prefix" }\n',
+        'acceptance_criteria = { heading = "Do", match = "prefix" }\n'
+        'steps = { heading = "Done 2026" }\n',
+        'acceptance_criteria = { heading = "Do", match = "prefix" }\n'
+        'steps = { heading = "Do", match = "prefix" }\n',
+    ],
+)
+def test_two_roles_one_heading_could_realize_are_an_error(tmp_path, body):
+    assert "can both be realized" in fail(
+        tmp_path, "schema = 1\n[issues]\n[issues.roles]\n" + body
+    )
+
+
+def test_roles_at_different_levels_or_without_overlap_may_share_words(tmp_path):
+    declared = roles(
+        tmp_path,
+        'acceptance_criteria = { heading = "X" }\n'
+        'steps = { heading = "X", level = 3 }\n',
+    )
+    assert [r.name for r in declared] == ["acceptance_criteria", "steps"]
+    declared = roles(
+        tmp_path,
+        'acceptance_criteria = { heading = "Done" }\nsteps = { heading = "Do", match = "exact" }\n',
+    )
+    assert len(declared) == 2
+
+
+def test_the_role_messages_exist_in_japanese(tmp_path):
+    text = "schema = 1\nlang = 'ja'\n[issues]\n[issues.roles]\nsteps = { heading = '' }\n"
+    assert "空文字列" in fail(tmp_path, text)

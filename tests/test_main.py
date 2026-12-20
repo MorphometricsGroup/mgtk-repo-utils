@@ -4,7 +4,7 @@ import pytest
 from mgtk_repo_utils import __version__
 from support import PROG, Repo, run_command
 
-TOOLS = ["issues-view", "freeze-lint", "link-check", "resolve", "clone"]
+TOOLS = ["issues-view", "freeze-lint", "link-check", "resolve", "clone", "issues-roles"]
 
 
 @pytest.mark.parametrize("tool", TOOLS + ["check", "pin"])
@@ -19,7 +19,7 @@ def test_unknown_tool_exits_two_with_usage():
     result = run_command("frobnicate")
     assert result.code == 2
     assert "unknown tool" in result.err
-    assert "issues-view|freeze-lint|link-check|resolve|clone|check|pin|tools" in result.err
+    assert "issues-view|freeze-lint|link-check|resolve|clone|issues-roles|check|pin|tools" in result.err
 
 
 def test_no_arguments_exit_two_with_usage_and_help_exits_zero():
@@ -41,7 +41,7 @@ def test_tools_lists_every_installed_tool_with_its_table_and_distribution():
     rows = [line.split("\t") for line in result.out.splitlines()]
     assert [row[0] for row in rows] == TOOLS + ["check", "pin", "tools"]
     tables = {row[0]: row[1] for row in rows}
-    assert tables["issues-view"] == "[issues]"
+    assert tables["issues-view"] == tables["issues-roles"] == "[issues]"
     assert tables["resolve"] == tables["clone"] == "[clone]"
     assert tables["check"] == "-"
     assert {row[2] for row in rows} == {"mgtk-repo-utils"}

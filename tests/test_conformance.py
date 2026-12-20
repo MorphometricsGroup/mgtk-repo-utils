@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -121,3 +122,90 @@ def test_several_directories_are_read_together(conformance, capsys, tmp_path):
     second.write("issues/20260102_b.md", FORMS)
     out = run(conformance, capsys, first.root / "issues", second.root / "issues")
     assert out.splitlines()[:2] == ["files: 2", "mismatches: 0"]
+
+
+# --- the body reader against a CommonMark reference (design section 18) ----------------------
+
+MARKDOWN_SCRIPT = Path(__file__).resolve().parent / "conformance" / "markdown_vs_reference.py"
+
+
+@pytest.fixture(scope="module")
+def body_conformance():
+    pytest.importorskip("markdown_it")
+    pytest.importorskip("mdit_py_plugins")
+    spec = importlib.util.spec_from_file_location("markdown_vs_reference", MARKDOWN_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # the script's dataclasses resolve their annotations here
+    spec.loader.exec_module(module)
+    return module
+
+
+def compared(body_conformance, text: str):
+    return body_conformance.compare(text.split("\n"))
+
+
+def test_an_agreeing_body_has_no_difference(body_conformance):
+    text = (
+        "# T\n\n## Steps ##\n\n- [ ] a\n  continued\n  - [x] b\n    - plain\n      - [X] c\n"
+        "\n```\n## fenced\n- [ ] fenced\n```\n\n<!-- - [ ] example -->\n- [ ] d\n"
+    )
+    result = compared(body_conformance, text)
+    assert result.mismatches == [] and result.permitted == {}
+
+
+def test_setext_headings_are_a_permitted_difference(body_conformance):
+    result = compared(body_conformance, "Title\n=====\n\nSub\n---\n")
+    assert result.mismatches == []
+    assert set(result.permitted.values()) == {body_conformance.SETEXT}
+    assert len(result.permitted) == 2
+
+
+def test_the_other_state_is_a_permitted_difference_and_its_children_keep_the_task_above(
+    body_conformance,
+):
+    result = compared(body_conformance, "- [ ] a\n  - [~] b\n    - [x] c\n")
+    assert result.mismatches == []
+    assert list(result.permitted.values()) == [body_conformance.OTHER]
+
+
+def test_a_fence_indented_four_spaces_is_a_permitted_difference(body_conformance):
+    result = compared(body_conformance, "    ```\n## inside\n- [ ] inside\n    ```\n")
+    assert result.mismatches == []
+    assert set(result.permitted.values()) == {body_conformance.FENCE}
+    assert len(result.permitted) == 2
+
+
+def test_an_html_block_other_than_a_comment_is_a_permitted_difference(body_conformance):
+    result = compared(body_conformance, "<div>\n## inside\n</div>\n\n- [ ] after\n")
+    assert result.mismatches == []
+    assert set(result.permitted.values()) == {body_conformance.HTML}
+    assert len(result.permitted) == 1
+
+
+def test_task_items_and_headings_in_a_block_quote_are_a_permitted_difference(body_conformance):
+    result = compared(body_conformance, "> ## quoted\n> - [ ] a\n")
+    assert result.mismatches == []
+    assert set(result.permitted.values()) == {body_conformance.QUOTE}
+    assert len(result.permitted) == 2
+
+
+def test_a_difference_no_rule_permits_is_a_mismatch(body_conformance):
+    # A heading inside a list item is read by the reference only, and no rule permits that.
+    result = compared(body_conformance, "- ## heading in a list item\n")
+    assert [e.kind for e in result.mismatches] == ["heading"]
+    assert result.sides[result.mismatches[0]] == "reference only"
+
+
+def test_the_report_lists_files_mismatches_and_permitted_differences_by_rule(
+    body_conformance, capsys, tmp_path
+):
+    repo = Repo(tmp_path / "t", init=False)
+    repo.write("issues/items/20260101_a.md", "---\nid: 20260101_a\n---\nTitle\n=====\n- [~] x\n")
+    repo.write("issues/items/20260102_b.md", "---\nid: 20260102_b\n---\n- ## odd\n")
+    assert body_conformance.main([str(repo.root / "issues")]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[:2] == ["files: 2", "mismatches: 1"]
+    assert out[2].endswith("20260102_b.md:4: heading level 2 (reference only)")
+    assert "permitted differences by rule: 2" in out
+    assert "  setext heading: 1" in out
+    assert "  task in the `other` state: 1" in out
