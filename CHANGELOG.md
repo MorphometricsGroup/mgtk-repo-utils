@@ -8,6 +8,19 @@ a breaking change (`!`), and only a large one gets a page under
 0.1.0 to 0.3.0); its history stays there, and moving a consumer from it is
 [docs/migrations/from-repo-kit.md](docs/migrations/from-repo-kit.md).
 
+## [0.5.0](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* **issues-roles:** print the decision entries of a declared section ([2e0496b](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/2e0496bdde82c47b90c9f4aa8fb5d6682ff575ad))
+
+
+### Documentation
+
+* **design:** revision 7.2 — mark output changes in the commit subject ([2ba6911](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/2ba6911110bf448c1ca81a02ddeb82a32007c73f))
+* **design:** revision 8 — the role decisions ([35fc211](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/35fc211e42c8c8bc5fbfef9ccc874ef06b7a164a))
+
 ## [0.4.0](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.3.0...v0.4.0) (2026-12-20)
 
 
