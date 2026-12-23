@@ -33,6 +33,10 @@ Anything else directly under `issues/` fails `check`.
   `supersedes` or `superseded_by` where they apply. An id is never reused,
   and a replaced decision stays, marked. The dated line under `## Progress`
   that adds or changes a decision names it on a line of its own.
+- `mgtk-repo-utils.toml` declares `## Acceptance criteria`, `## Decisions` and
+  the fields `decided` and `superseded_by` as what `issues-roles` reads. Change
+  a name in both places: one that no longer matches is left out without an
+  error.
 - Items are written in English and describe the tool, its design and its
   releases. They do not name the repositories that run the tool, the people
   who asked, or anything else that is not the tool's own concern; a

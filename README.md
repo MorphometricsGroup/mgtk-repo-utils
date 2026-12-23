@@ -96,6 +96,10 @@ decisions = { heading = "Decisions", fields = { decided = "decided", superseded_
 parent = { key = "parent" }
 ```
 
+`parent` is read as one bare item id of the same tracker. Any other value, a
+prefixed one such as `issue:<id>` included, is reported as unresolved, and the
+child is not listed under its parent.
+
 To see what a tracker could declare, run the newest release on it before
 moving the pin: `uvx --from "git+https://…@<tag>" mgtk-repo-utils issues-roles`
 gives under `undeclared` the line of each heading that holds a checklist or
