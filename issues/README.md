@@ -50,5 +50,11 @@ hook regenerates it when a status changes (`prek install` once per clone;
 `pre-commit install` also works); CI verifies that it matches.
 
 <!-- BEGIN GENERATED: issues-active -->
-active 0 (in_progress 0, blocked 0, open 0) / deferred 0 / done 4 (closed 4, wont_fix 0)
+active 1 (in_progress 0, blocked 0, open 1) / deferred 0 / done 4 (closed 4, wont_fix 0)
+
+### open
+
+| issue | title | priority | created |
+|---|---|---|---|
+| [`20261223_decisions-role`](items/20261223_decisions-role.md) | Issues: read an item's decisions by role, now that four trackers share one layout for an entry | medium | 2026-12-23 |
 <!-- END GENERATED: issues-active -->
