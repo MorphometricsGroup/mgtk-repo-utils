@@ -1,11 +1,13 @@
 # mgtk-repo-utils — design
 
-Status: revision 7.2 (2026-12-20), current for mgtk-repo-utils from 0.1.1; the
+Status: revision 8 (2026-12-23), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
 released in 0.2.0, the warning of section 7 for an untracked item
 (revision 6.2) in 0.3.0, and the role declarations and the `issues-roles`
 command of section 18 (revisions 7 and 7.1) in 0.4.0. Revision 6.3 changes
-the release process only, and revision 7.2 corrects section 12.
+the release process only, and revision 7.2 corrects section 12. Revision 8
+adds the role `decisions` to section 18, designed for 0.5.0 and not
+implemented yet.
 mgtk-repo-utils is the successor of **repo-kit**
 (`MorphometricsGroup/repo-kit`, releases 0.1.0 to 0.3.0, which shipped as a
 copy committed into each consumer); this document continues repo-kit's design
@@ -108,8 +110,11 @@ consumer configures it, and what each tool does.
   reference syntax). They stay in the repository that holds them.
 - Interpreting what an item says (revision 7). `issues-roles` reads a
   declared section by the shape its role key fixes — a checklist's items,
-  their state and their nesting — and never judges the content: whether a
-  criterion holds, whether a step is done in fact, what an entry means.
+  their state and their nesting; a decision's entries and their fields
+  (revision 8) — and never judges the content: whether a
+  criterion holds, whether a step is done in fact, what an entry means. An
+  entry is printed as replaced because a field the repository declares for
+  that says so, never because its text reads that way.
   Sections that no declared role names are reported by shape only, never
   under a role and never with a name guessed from their heading.
 - Moving files. The `issues/items/` layout is a recommendation, not a
@@ -331,6 +336,47 @@ Precedent, read in primary sources on 2026-12-20:
   (`Documentation/config/http.adoc`). Section 16's comparison keeps the port
   and the SSH user on purpose, because it guards a pull.
 
+### Background of decisions (revision 8)
+
+Revision 7 left decisions out until two repositories converge on one layout
+for an entry (Open questions). An item filed from outside the tool's own work
+(issue `20261223_decisions-role`) reported that event, and named the reader
+that needs the entries: it shows what was decided in an item, and why, with
+parsing code of its own beside the plan it takes from `issues-roles`.
+
+Measured on 2026-12-23 over the trackers of the 37 repositories that
+configure the tool on the maintainer's machine, 1223 items in all, with
+scripts that read headings and fences through `markdown.py`:
+
+- 139 entries, in 23 items of 4 repositories, share one layout: a level-3
+  heading `D<n>. <sentence>`, then a list of named fields, the first of which
+  begins with the date of the decision. 94 stand under `## Decisions`, 42
+  under `## 決定` and 3 under another heading. The earliest date is
+  2026-12-18, and this repository is one of the four; the four are better
+  read as one convention taken up several times on one machine than as
+  layouts that converged independently.
+- The field names differ. Three repositories write `decided`, `reason` and
+  `rejected`; the fourth writes 日付, 決めた人, 比べた案 and 理由, and declares
+  置き換えられた, where the others write `superseded_by`, for the entry that
+  replaces this one. It has not used that field yet.
+- The separator differs as well: in the 136 entries under those two
+  headings, 327 fields put an ASCII colon and a space after the name, and 160
+  a full-width colon.
+- 3 entries are marked as replaced, all by a field whose value begins with
+  the id of the later entry.
+- No item uses an id twice.
+- Another 117 headings have the form `D<n>. <sentence>` without a date in
+  their first two fields. Most number the sections of a design; 8, all in one
+  item, stand under `## Decisions` and are decisions written before the
+  layout.
+
+The rules of section 18 were tried on the same trackers with a declaration
+written for each of the 4 repositories: 144 entries in 24 sections, 136 with
+a date and 8 without, and 6 sections with no entry, whose decisions have
+another form; the 3 replaced entries resolved to the entry that
+replaces them, no sub-heading of another form in those sections, and the same
+list items under every entry as markdown-it-py finds.
+
 ## Alternatives considered
 
 ### A. One package per tool, pinned through pre-commit or a uv git dependency
@@ -510,7 +556,8 @@ measurements in its background apply to each.
   person's shell, and it is the same distribution at a release the machine
   chooses (section 2).
 
-Alternatives N to S concern role declarations (revision 7).
+Alternatives N to S concern role declarations (revision 7), and T to V
+decisions (revision 8).
 
 ### N. Decline: each reader parses the trackers it reads
 - **Approach:** nothing changes; a reader that wants an item's parts maps
@@ -579,6 +626,42 @@ Alternatives N to S concern role declarations (revision 7).
 - **Why not chosen:** it moves the declaration into every item instead of
   one file.
 
+### T. Wait for a second reader of decisions
+- **Approach:** decisions stay out of `[issues.roles]`; the one reader keeps
+  its parsing.
+- **Pros:** no output contract over a layout that is days old; one reader is
+  no duplication yet.
+- **Cons:** the next reader writes the parsing again, and two readers can
+  disagree on what an entry is, or on which decisions are in force.
+- **Why not chosen:** the event revision 7 named has occurred, and what could
+  most easily differ or change in the layout — the names of the fields — is
+  declared by each repository or printed as written. The output does fix the
+  form of the heading, its level and the fields as list items, on which the
+  139 entries agree.
+
+### U. Entries recognised by shape, without a declaration
+- **Approach:** the rule of the existing reader: a heading `D<n>. <sentence>`
+  anywhere in the item is an entry when one of its first two fields begins
+  with a date, and it is replaced when the value of any field begins with a
+  higher id.
+- **Pros:** needs no declaration, so it reads every tracker at once; it finds
+  the 3 replaced entries of the measured trackers and no other.
+- **Cons:** a decision without a date disappears without a word; a field of
+  an earlier decision, corrected later so that it begins with a higher id
+  ("D9 narrows the scope"), marks a decision in force as replaced; and the
+  tool would name a part of an item that its repository never declared.
+- **Why not chosen:** both errors hide a decision that is in force, which is
+  what a reader of decisions must not do.
+
+### V. Field names fixed by the tool
+- **Approach:** the tool reads `decided` and `superseded_by`, and a
+  repository that wants its decisions read writes those names.
+- **Pros:** nothing to declare beyond the heading.
+- **Cons:** one of the 4 repositories writes other names, in its own
+  language, and would have to rewrite its entries and its convention.
+- **Why not chosen:** the names a tracker uses are the tracker's own; that is
+  what `[issues.roles]` is for.
+
 ## Chosen approach: one repository, one release, two ways in; a pin per consumer, authority in configuration
 
 mgtk-repo-utils is one repository holding several Python distributions in a uv
@@ -643,7 +726,8 @@ declares in `[issues.roles]` which of its headings or frontmatter keys
 realizes a role; and `issues-roles` prints items by role as JSON with a
 schema number (section 18). It starts with the three roles whose shape the
 measured trackers already share — the conditions under which an item may
-close, its steps, its parent — and the dated log, decisions, checklist marks
+close, its steps, its parent — and the dated log, decisions (until revision 8,
+below), checklist marks
 a repository declares, parents in other repositories and a check that
 declared headings exist wait for the triggers listed in Open questions.
 Easier: the copied reader can go; readers key on one set of names across
@@ -652,6 +736,15 @@ the tool now reads Markdown bodies, whose grammar is larger than the
 frontmatter subset, and it carries a published output contract with a schema
 number of its own; a heading renamed in the items but not in the declaration
 leaves its role empty without an error, until such a check exists.
+
+Revision 8 adds a fourth role, decisions, now that several trackers write an
+entry in one layout (Background of decisions (revision 8)). The repository
+declares the heading and, where it has them, the names of the two fields the
+tool reads for their meaning: the date of a decision and the entry that
+replaces it. Every field is printed under the tracker's own name. Easier: a
+reader shows which decisions are in force without parsing an item. Harder: a
+field name declared wrongly leaves the date or the replacement empty without
+an error, as a wrong heading does.
 
 ## Detailed design
 
@@ -985,6 +1078,8 @@ empty = "nothing"                                  # region when no item: "nothi
 acceptance_criteria = { heading = "Acceptance Criteria" }
 steps = { heading = ["手順", "Steps"], match = "prefix", level = 2 }
 parent = { key = "parent" }
+# revision 8, requires = "0.5"
+decisions = { heading = "Decisions", fields = { decided = "decided", superseded_by = "superseded_by" } }
 
 [freeze]
 paths = [".vscode"]
@@ -1018,7 +1113,8 @@ absent:
   `extra_columns = {}`,
   `sort = ["created"]`, `group_by = ""`, `empty = "nothing"`.
 - `[issues.roles]`: no role is declared. A declared heading role defaults to
-  `match = "exact"` and `level = 2` (section 18).
+  `match = "exact"` and `level = 2`, and `decisions` to no declared field
+  (section 18).
 - `[freeze]`: `allow = []`, `mode = "subset"`, `reason = ""`; `paths` required.
 - `[links]`: `anchors = false`, `exclude = []`, `ignore_targets = []`.
 
@@ -1500,7 +1596,10 @@ the commit a second time.
   is what `requires` spares the reader of the message. The key `all` was never released.
   `[issues.roles]` (section 18) arrives in 0.4.0 (revision 7), within schema
   1; a file that uses it sets `requires = "0.4"`, since an older release
-  stops on it as an unknown table. The output of `issues-roles` carries a
+  stops on it as an unknown table. The role key `decisions` arrives in 0.5.0
+  (revision 8), within schema 1; a file that declares it sets
+  `requires = "0.5"`, since 0.4.0 stops on it as an unknown role key.
+  The output of `issues-roles` carries a
   schema number of its own, which is not this `schema` and changes by the
   rule of section 18.
 - A release that changes generated output (view layout, wording) is marked in
@@ -2049,7 +2148,8 @@ inherited state, not against that user.
 
 Revision 7, for 0.4.0. A role is a part of an item that trackers share under
 different names: the conditions under which the item may close, the plan
-toward them, the item it belongs to. The tool publishes the role keys; a
+toward them, the item it belongs to, the decisions taken on it (revision 8,
+for 0.5.0). The tool publishes the role keys; a
 repository declares in `[issues.roles]` which heading or frontmatter key
 realizes each role in its tracker; `issues-roles` prints items by role. The
 tool holds no mapping from headings to roles, and a repository that declares
@@ -2063,6 +2163,7 @@ apart (the first two below are both checklists kept current).
 |---|---|---|---|---|
 | `acceptance_criteria` | the conditions under which the item may close | a heading | checklist | kept current |
 | `steps` | the plan toward closing the item: the moves the work makes, at a grain that spans sessions | a heading | checklist; nested items are the remaining plan of the item above them | kept current |
+| `decisions` (revision 8) | the decisions taken on the item, each under an id that stays | a heading | entries headed by an item-local id, each with named fields | kept current; a replaced entry stays and names the one that replaces it |
 | `parent` | the item this item is part of; the child declares it, and no item lists its children by hand | a frontmatter key | one item id of the same tracker | kept current |
 
 `children` is not a key a repository declares; `issues-roles` generates it
@@ -2071,10 +2172,10 @@ identifiers in every tracker, whatever the tracker's language; the headings
 that realize them are the tracker's own. A word that trackers use for
 different parts is not a key — "statement" names the title and status in one
 tracker and the body in another — and neither is a name for the item's body
-or description, which no role reads. A dated log and decisions are roles
-trackers keep, but their layouts have not converged (Background of role
-declarations (revision 7)); naming either in `[issues.roles]` is an unknown
-role key until a later revision adds it (Open questions).
+or description, which no role reads. A dated log is a role trackers keep, but
+its layouts have not converged (Background of role declarations (revision
+7)); naming it in `[issues.roles]` is an unknown role key until a later
+revision adds it (Open questions).
 
 The words come from the field where it has one. `acceptance_criteria` is the
 per-item term of agile practice and of the file-based trackers that parse
@@ -2083,7 +2184,11 @@ Guide's term, is a team-wide bar and not this part. `parent` is the word of
 Backlog.md (`parent_task_id`) and of GitHub sub-issues (`parent_issue_url`).
 No settled term was found for an item's own plan of checkable moves
 (Backlog.md's "Implementation Plan" is free text); `steps` is the word the
-requesting trackers use.
+requesting trackers use. `decisions` is the heading three of the four
+measured trackers use, and the word of architecture decision records, whose
+status "superseded", with a reference to the replacement, gives
+`superseded_by` its name (M. Nygard, "Documenting Architecture Decisions",
+2011, read on 2026-12-23).
 
 **Declaration.** `[issues.roles]` holds one entry per declared role, an
 inline table:
@@ -2092,10 +2197,12 @@ inline table:
 [issues.roles]
 acceptance_criteria = { heading = "Acceptance Criteria" }
 steps = { heading = ["手順", "Steps"], match = "prefix" }
+decisions = { heading = "決定", fields = { decided = "日付", superseded_by = "置き換えられた" } }
 parent = { key = "parent" }
 ```
 
-- A heading role (`acceptance_criteria`, `steps`) takes `heading`, a string
+- A heading role (`acceptance_criteria`, `steps`, `decisions`) takes `heading`,
+  a string
   or a non-empty list of strings, and optionally `match` (`"exact"`, the
   default, or `"prefix"`) and `level` (an integer from 2 to 6, default 2). A
   section realizes the role when its heading is an ATX heading of that level
@@ -2109,6 +2216,13 @@ parent = { key = "parent" }
   is not the role (the copied reader's `.*Acceptance Criteria` counted a
   decision's heading; Background of role declarations (revision 7)), and a
   pattern cannot be checked for what it will match.
+- `decisions` also takes `fields`, an inline table that says under which name
+  the tracker's entries carry what the tool reads for its meaning: `decided`,
+  the date of the decision, and `superseded_by`, the entry that replaces this
+  one. Each is one string, compared with a field's name as written, and each
+  is optional: a name that is not declared is not looked for, and nothing is
+  guessed in its place. Its `level` is at most 5, since its entries are
+  headings one level below. (Revision 8.)
 - A key role (`parent`) takes `key`, a frontmatter key name of section 6's
   syntax. The tools read the declared key whenever the role is declared, as
   a scalar (section 6), so `issues-view --check` reports a value the reader
@@ -2124,7 +2238,12 @@ parent = { key = "parent" }
   `status`, `created`, `closed`, `blocked_by`, `priority`, `type`); and two
   roles at the same level that one heading could realize — a string of one
   equal to a string of the other, or beginning with it where the other's
-  role matches by prefix.
+  role matches by prefix. From revision 8 also: `fields` on a role other than
+  `decisions`; a key of `fields` other than its two; a field name that is
+  empty, has whitespace at either end, or holds a full-width colon or an ASCII
+  colon followed by a space or a tab, which no field's name can equal
+  (Decision entries, below); one name given to both; and a
+  `level` of 6 for `decisions`.
 - No `[issues.roles]`, or an empty one, changes nothing. The table is part of
   `[issues]` and parsed by `issues-view`'s table spec, so every tool that
   loads the file validates it.
@@ -2179,11 +2298,75 @@ in the core module `markdown.py`:
   plain list item, a struck-through step) is not a task item, and is not
   printed (revision 7.1; Open questions).
 
+**Decision entries (revision 8).** In a section that realizes `decisions`:
+
+- An entry is a heading one level below the section's own whose text is
+  `D<n>.`, then a space or a tab, then the sentence that states the decision.
+  `<n>` is one or more ASCII digits; the entry's id is `D<n>` as written, so
+  `D01` is an id of its own and not `D1`, and its title is the rest of the
+  text without the whitespace before it. Any other heading in the section
+  (`D2.5. …`, `Notes`) is not an entry and is not printed. A heading that
+  realizes another declared role ends the section, as above, and the entries
+  after it are not read.
+- A heading of that form is an entry whether or not it has a date: the
+  declared section already says that what stands in it is a decision, and
+  leaving out one without a date would hide a decision in force. The same
+  heading outside a declared section is not read.
+- The fields of an entry are the bullet items (`-`, `*`, `+`) at the top
+  level of the lines between its heading and the next heading of any level,
+  whose first line holds a separator after a name. The separator is the first
+  full-width colon (`：`), or the first ASCII colon followed by a space, a tab
+  or the end of the line, whichever comes first; the name is the text before
+  it, without the whitespace around it (an ideographic space included). A
+  bullet whose name would be empty or that has no separator, a numbered item
+  and prose are not fields and are not printed (Open questions).
+- A field's value is the rest of the item as written: the text after the
+  separator, then the item's other lines — continuation and lazy lines,
+  later paragraphs, nested items, fenced code, comments — joined by line
+  feeds, each without the indentation up to the item's content column, and
+  without whitespace at either end of the whole. The item ends as CommonMark
+  ends it: a line indented to the content column belongs to it, a lazy
+  continuation line of its open paragraph belongs to it, a blank line belongs
+  to it when the next line that is not blank does, and any other line ends
+  it. Fenced code and a comment belong to the item whole when the line that
+  opens them does. The line breaks stay because a value is
+  shown to people in the tracker's language: a space put in their place would
+  stand inside a Japanese sentence. The whole item is taken because a value
+  cut at its first paragraph could be extended later only by a change of
+  `schema`. (A task item's `text` keeps its own rule, above.)
+- `decided` is the date that begins the value of the first field with the
+  declared name, by the date rule of the `dated-entries` shape below, and
+  null when the entry has no such field or its value begins with no valid
+  date. What follows the date (who decided) stays in the field's value.
+- `superseded_by` is read from the first field with the declared name whose
+  value is not empty, a value that holds nothing but comments counting as
+  empty, and is null when there is none. Otherwise the entry is replaced,
+  whatever the value says, and the object names the id that begins the value:
+  `D<n>`, not followed by an ASCII letter or digit, and without emphasis
+  around it. The id resolves when it is not the entry's own and an entry of
+  the same item has it. A value that begins with no id — a decision of
+  another item, a sentence — gives a null id and the reason `no-id`: the
+  entry is marked as replaced and its replacement could not be read, which a
+  reader shows as such and not as a decision in force. A word that stands for
+  nothing (`none`, `なし`) is such a value too; a tracker leaves the field
+  empty, or out, until there is a replacement.
+- Replacement is read only from a field of the replaced entry, at the top
+  level and before any sub-heading. A field on the later entry that names the
+  earlier one (`supersedes`) is printed like any other and marks nothing.
+- Two entries with one id are both printed, and no order, gap or date is
+  checked (Open questions).
+
 **Conformance criterion.** For every item of the current consumers'
 trackers, the headings and task items the reader finds, with their nesting
 and state, equal those that a reference CommonMark parser with the task list
 extension finds — the reference used only in tests, chosen at
-implementation. The permitted differences are listed and each traces to a
+implementation. From revision 8 the same holds for the bullet items at the
+top level under each decision entry and the lines each of them spans, blank
+lines at the end left out; there two more differences are permitted, a
+heading indented inside a list item, which this reader takes as a heading,
+and a line of fenced code or of a comment indented less than its item, which
+this reader leaves in the item. The
+permitted differences are listed and each traces to a
 rule above: setext headings; the `other` state, which the reference does not
 read as a task; a fence indented four or more spaces, which the reference
 reads as indented code; HTML blocks other than comments; and task items
@@ -2220,7 +2403,7 @@ output:
 ```json
 {
   "schema": 1,
-  "declared": ["acceptance_criteria", "parent", "steps"],
+  "declared": ["acceptance_criteria", "decisions", "parent", "steps"],
   "items": [
     {
       "id": "20260101_example",
@@ -2238,12 +2421,41 @@ output:
             ]
           }
         ],
+        "decisions": [
+          {
+            "line": 29,
+            "heading": "Decisions",
+            "entries": [
+              {
+                "line": 31,
+                "id": "D1",
+                "title": "Keep the two outputs apart",
+                "decided": "2026-01-01",
+                "superseded_by": {"id": "D2", "resolved": true},
+                "fields": [
+                  {"line": 33, "name": "decided", "value": "2026-01-01 (maintainer)"},
+                  {"line": 34, "name": "superseded_by", "value": "D2, 2026-01-05"}
+                ]
+              },
+              {
+                "line": 36,
+                "id": "D2",
+                "title": "Print one output",
+                "decided": "2026-01-05",
+                "superseded_by": null,
+                "fields": [
+                  {"line": 38, "name": "decided", "value": "2026-01-05 (maintainer)"}
+                ]
+              }
+            ]
+          }
+        ],
         "parent": {"value": "20251201_umbrella", "resolved": true},
         "steps": []
       },
       "children": [],
       "undeclared": [
-        {"line": 29, "shapes": ["dated-entries"]}
+        {"line": 40, "shapes": ["dated-entries"]}
       ]
     }
   ]
@@ -2256,7 +2468,7 @@ output:
   present.
 - Each item has `id`, `path` (relative to the root), `title` and `status`,
   as section 7 reads them.
-- `roles` has one entry per declared role and no other. A heading role is a
+- `roles` has one entry per declared role and no other. A checklist role is a
   list of sections, each with `line` (the heading's line in the file,
   counted from 1), `heading` (the heading's full text, as defined under
   Declaration — not the declared string it matched) and `tasks`. `tasks`
@@ -2267,6 +2479,17 @@ output:
   item has no such section. A key role is `null` when the item has no
   value, and otherwise `{"value": …, "resolved": …}`, with `"reason"` —
   `"self"` or `"no-item"` — when it does not resolve.
+- A section of `decisions` has `entries` in place of `tasks` (revision 8):
+  the entries in order, each with `line`, `id`, `title` and `fields`, the
+  last a list of `{"line": …, "name": …, "value": …}` in order. `decided` and
+  `superseded_by` are present when `fields` in the declaration names them, so
+  a reader tells "not declared" (absent) from "not given" (null).
+  `superseded_by` is `null` or `{"id": …, "resolved": …}`, with `"reason"` —
+  `"self"`, `"no-entry"` or `"no-id"` — when it does not resolve. The
+  decisions in force are the entries whose `superseded_by` is null; where it
+  is absent the output does not say which are. An empty
+  `entries` means that the section holds no entry of this layout, not that
+  nothing was decided: a tracker may keep older decisions in another form.
 - `children` is present when `parent` is declared: the ids of the item's
   children, in id order.
 - `undeclared` lists the item's level-2 sections that realize no declared
@@ -2278,7 +2501,9 @@ output:
   as above. Text before the first level-2 heading is not a section and is
   never reported. The heading's text is not given: a reader that wants the
   part asks the repository to declare its role rather than mapping headings
-  itself. A repository without `[issues.roles]` gets every such section
+  itself. Decision entries have neither shape, so a section of decisions does
+  not appear here (revision 8). A repository without `[issues.roles]` gets
+  every such section
   here, which shows what it could declare.
 
 Exit codes follow section 3. `0`: the object is printed. `1`: a layout or
@@ -2298,16 +2523,19 @@ is checked by `issues-view --check`.
 **The schema number.** `schema` changes when a field is removed or renamed,
 or when a field's meaning or shape changes. It does not change when a field,
 a role key or a value of an enumerated field (`state`, `shapes`, `reason`)
-is added: a reader ignores fields it does not know and treats an unknown
+is added: a reader ignores fields and role keys it does not know and treats an
+unknown
 value as unknown, not as an error. An added shape can therefore make a
 section appear in `undeclared` under the same number. A role key added
 later arrives with a release, and with `requires` in the configuration that
 declares it. A change of `schema` is a breaking change (`feat!:`, section
-12).
+12). The role `decisions` is such an addition: it reaches only a reader whose
+tracker declares it, and `schema` stays 1.
 
 **What it does not do.** It does not read the content of a section beyond
-its task items, judge whether a criterion holds or a step is done
-in fact, read the template, look outside the repository, or check that each
+its task items or its decision entries, judge whether a criterion holds, a
+step is done or a decision still stands in fact, read the template, look
+outside the repository, or check that each
 item has its declared sections (Open questions). Placement: `issues-roles`
 is a second tool of the `issues-view` package, sharing `[issues]` as
 `resolve` and `clone` share `[clone]`; `markdown.py` takes the fence and
@@ -2443,6 +2671,29 @@ For the clone tools (sections 13 to 17):
   `markdown.py`, and the two edge cases of the `field-or-h1` title that
   change.
 
+- Decisions (revision 8): the conformance criterion of section 18 over the
+  bullet items under each entry; one fixture per configuration error the
+  revision adds; entries at the level below a section declared at level 2 and
+  at level 3; `D1. x`, `D0. x` and `D01. x` (entries under those ids), and
+  `D2.5. x`, `D3 x` and `D4.` (not entries); a heading of another declared
+  role between two entries, which ends the section; an entry outside the
+  declared section (not read); an entry
+  without fields, without a date and with an invalid date; the separators `：`,
+  `: ` and `:` at the end of a line, both kinds in one line, a colon inside a
+  URL or a time (not a separator), an ASCII colon with no space after a
+  declared name (no field), whitespace after a full-width colon, an empty
+  name, a name with emphasis (another name); a bullet without a
+  separator, a numbered item and prose (not printed); a value with
+  continuation and lazy lines, a second paragraph, a nested list, fenced code
+  and a comment; a sub-heading that ends the fields; `superseded_by` that
+  resolves, names its own entry, names no entry, begins with no id, holds a
+  word that stands for nothing, holds only a comment, is empty, is absent, and
+  is given twice with the first one empty; `supersedes` on the later entry
+  alone, which marks nothing; `decided` and `superseded_by` absent from the
+  output when
+  not declared; two entries with one id; two sections; a section with no
+  entry; `schema` still 1.
+
 ## Risks and mitigations
 
 | Risk | Likelihood | Impact | Mitigation |
@@ -2467,7 +2718,9 @@ For the clone tools (sections 13 to 17):
 | `check` fails where PyYAML is absent | Low from mgtk-repo-utils 0.1.0 (a declared dependency); Medium at adoption of 0.3.x | Low | Only with `[clone]`; exit 2 names the remedy; `check` still runs the other tools and `pin` |
 | A heading renamed in the items but not in the declaration leaves its role empty without an error (revision 7) | Medium | Medium | An empty list tells a declared role apart from an undeclared one, and the renamed section appears under `undeclared` with its shape; a check that declared headings exist comes when a repository wants it gated (Open questions) |
 | The body reader disagrees with GitHub's rendering (revision 7) | Medium | Medium | A strict subset with fenced code and comments skipped; the conformance test of section 18 against a reference parser over all consumers' items, with its differences listed and each traced to a rule |
-| The output contract must change after readers depend on it (revision 7) | Medium | Medium | Only the three roles whose shape the trackers already share are published; additions keep `schema`; a change of meaning or shape raises it as a breaking change |
+| The output contract must change after readers depend on it (revision 7) | Medium | Medium | Only the roles whose shape the trackers already share are published (three, and `decisions` from revision 8); additions keep `schema`; a change of meaning or shape raises it as a breaking change |
+| A field name declared wrongly, renamed in the entries or written with emphasis (`**superseded_by**`) leaves `superseded_by` null, and replaced decisions read as in force; so does an ASCII colon with no space after the name, which leaves no field at all (revision 8) | Low (no such field in the 144 entries measured) | Medium | The names in `fields` show what the entries hold, except in the last case; a consumer compares them with its declaration once, at adoption (rollout step 17); a check comes when a repository wants it gated (Open questions) |
+| The layout of an entry changes; it is days old (revision 8) | Medium | Low | Only the heading's form and the two declared fields carry meaning in the output; every other field is printed as written, under the tracker's own name |
 | A consumer's counts change when `issues-roles` replaces its copied reader (revision 7) | High where fenced code holds task lines | Low | The difference is the copied reader's miscount; the consumer compares the two outputs once, in the commit that removes the script |
 
 ## Rollout
@@ -2573,6 +2826,22 @@ Role declarations (revision 7):
     same commit, comparing the two outputs once. Which consumers adopt, and
     when, is tracked by the consumers.
 
+Decisions (revision 8):
+
+16. Implement the role `decisions` of section 18 — `fields` in the parser of
+    `[issues.roles]`, the entries and their fields in `markdown.py`, with a
+    reader of list items and the lines they span, which `read_lists` does not
+    give, and the output — with the tests above, on one feature branch whose
+    commit is
+    `feat(issues-roles):`; release-please releases 0.5.0. The README's line on
+    `issues-roles` names the role in the same branch. The item that asked
+    stays open until then.
+17. A consumer that adopts it declares the heading and its two field names,
+    sets `requires = "0.5"`, and compares once, over its items, the entries
+    printed as replaced and those without a date with what it expects. The run
+    without `[issues.roles]` of step 15 does not show its decisions. This
+    repository declares its own `## Decisions` when its pin reaches 0.5.0.
+
 ## Open questions
 
 - Whether `verify` should also accept a list of intentional local
@@ -2630,6 +2899,8 @@ Role declarations (revision 7):
   - Decisions: when two repositories converge on one layout for an entry.
     Entries headed by an item-local id are one repository's convention today
     (Non-goals: repository-specific conventions).
+    **Designed (2026-12-23, revision 8):** the event occurred (Background of
+    decisions (revision 8)); the role `decisions`, section 18.
   - Checklist marks a repository declares, as the Obsidian Tasks plugin lets
     a vault do: when a repository asks. Until then another mark is reported
     as `other`, with the mark kept.
@@ -2656,13 +2927,32 @@ Role declarations (revision 7):
   section beyond its task items — a struck-through step, a note under the
   criteria. Revision 7 had it as a field of every section; no reader needed
   it yet, and a field added later keeps the schema number, while one
-  removed after release would change it.
+  removed after release would change it. For `decisions` a reader asked, and
+  revision 8 prints the fields of each entry; the rest of a section stays
+  unprinted.
+- What revision 8 leaves out of `decisions` (section 18), each until a
+  repository or a reader asks: the parts of an entry that are not fields (a
+  bullet without a separator, prose — 1 bullet in the 136 dated entries
+  measured); an id of another form than `D<n>`; several names for one field;
+  and a check on entries — a missing date, an id used twice, a replacement
+  that does not resolve — which would be a gate, like the check on declared
+  sections above, and needs the same cut-off for older items.
 - Whether `resolve --format json` should carry a schema number as the
   output of `issues-roles` does (section 18). Its fields have not changed
   since revision 6; a number would let a reader tell a later change apart.
 
 ## Revision history
 
+- 2026-12-23, revision 8: the role `decisions`, designed for 0.5.0 at the
+  request of an item filed from outside the tool's own work (issue
+  `20261223_decisions-role`), not implemented. The background of decisions
+  with its measurements; alternatives T to V; section 18 (the role key,
+  `fields` in its declaration, decision entries, the output, the conformance
+  criterion); Non-goals, the chosen approach, sections 4 and 12, tests, risks,
+  rollout steps 16 and 17 and the open questions follow. Taking the role on,
+  declaring the two field names instead of recognising them by shape, keeping
+  entries without a date, reading both colons, and printing a value with its
+  line breaks were decided with the maintainer.
 - 2026-12-20, revision 7.2: section 12 — a dated correction: release-please
   writes a commit's subject into the CHANGELOG entry and not its body, so a
   change to generated output says so in its subject. Found in the release
