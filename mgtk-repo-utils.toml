@@ -3,7 +3,7 @@
 # working tree (`uv run mgtk-repo-utils check`), so a change to the generated
 # output is caught in the pull request that makes it.
 schema = 1
-requires = "0.1"
+requires = "0.5"
 
 [issues]
 read = "tracked"
@@ -11,6 +11,11 @@ read = "tracked"
 [issues.fields]
 priority = ["high", "medium", "low"]
 type = ["bug", "feature", "task", "question"]
+
+# Which heading realizes which role, for `mgtk-repo-utils issues-roles`.
+[issues.roles]
+acceptance_criteria = { heading = "Acceptance criteria" }
+decisions = { heading = "Decisions", fields = { decided = "decided", superseded_by = "superseded_by" } }
 
 [issues.views."README.md"]
 marker = "issues-active"
