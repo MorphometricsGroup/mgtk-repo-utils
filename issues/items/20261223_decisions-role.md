@@ -2,10 +2,10 @@
 id: 20261223_decisions-role
 title: "Issues: read an item's decisions by role, now that four trackers share one layout for an entry"
 type: task
-status: open
+status: closed
 priority: medium
 created: 2026-12-23
-closed:
+closed: 2026-12-24
 labels: []
 blocked_by: []
 blocks: []
@@ -72,7 +72,7 @@ What the reader needs, per item (needs, not a design):
 
 - [x] Check the count above against the trackers, decide whether the tool reads decisions, and record the decision in `docs/design.md`, where Open questions holds the deferral
 - [x] If taken: the role key, what counts as an entry, the printed fields and their effect on the schema number are written in `docs/design.md`, section 18
-- [ ] If taken: released
+- [x] If taken: released
 
 ## Progress
 
@@ -80,6 +80,7 @@ What the reader needs, per item (needs, not a design):
 - 2026-12-23: `docs/design.md` revision 8 written: the background with its measurements, alternatives T to V, the role in section 18, and the parts left out under Open questions. The rules were tried on the four trackers with a script: 144 entries read, 8 of them without a date, the 3 replaced ones resolved, and the same list items under every entry as markdown-it-py finds. An independent review was applied: it left the decision as it is, and made exact where a value and a list item end, which field gives the replacement, and what the output does not detect.
   - decision D1 (Take on the role `decisions`: read the entries of the section a repository declares, with the names of the date field and the replacement field declared too, and every field printed as written): added
 - 2026-12-24: the role `decisions` implemented on a feature branch, for 0.5.0 (design rollout step 16): `fields` in the declaration, a reader of top-level list items and the lines they span in core's `markdown.py`, the entries in the output of `issues-roles`, and the tests the design lists. Checked on the 37 trackers: without `decisions` declared the output of every one is byte-identical to that of 0.4.0; with it declared for the four that write entries, 146 entries are read (this item's D1 among them), 8 without a date, and the 3 replaced ones resolve. The conformance report over their 1223 items, extended to the lines of every top-level list item, finds no mismatch with markdown-it-py. An independent code review found no departure from the design. Not released yet.
+- 2026-12-24: released in 0.5.0 (the release pull request #18); the item is closed. The published version, run on this tracker with the role declared in a temporary configuration, prints its three entries. This repository declares the role in its own configuration when its pin reaches 0.5.0 (design rollout step 17).
 
 ## References
 
