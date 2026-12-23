@@ -602,7 +602,6 @@ def test_a_key_role_names_a_frontmatter_key(tmp_path):
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
-        ('decisions = { heading = "D" }\n', "is not a role key"),
         ('log = { heading = "D" }\n', "is not a role key"),
         ('children = { key = "c" }\n', "is not a role key"),
         ("steps = {}\n", "issues.roles.steps.heading` is required"),
@@ -629,6 +628,26 @@ def test_a_key_role_names_a_frontmatter_key(tmp_path):
         ('parent = { key = "status" }\n', "frontmatter key name"),
         ('parent = { key = "blocked_by" }\n', "frontmatter key name"),
         ('steps = "Steps"\n', "must be a table"),
+        # decisions (revision 8)
+        ("decisions = {}\n", "issues.roles.decisions.heading` is required"),
+        ('decisions = { heading = "D", key = "k" }\n', "issues.roles.decisions.key"),
+        ('decisions = { heading = "D", level = 6 }\n', "from 2 to 5"),
+        ('decisions = { heading = "D", level = 1 }\n', "from 2 to 5"),
+        ('steps = { heading = "S", fields = {} }\n', "issues.roles.steps.fields` does not belong"),
+        ('parent = { key = "k", fields = {} }\n', "issues.roles.parent.fields` does not belong"),
+        ('decisions = { heading = "D", fields = "decided" }\n', "must be a table"),
+        ('decisions = { heading = "D", fields = { reason = "r" } }\n', "unknown key"),
+        ('decisions = { heading = "D", fields = { decided = 3 } }\n', "must be a string"),
+        ('decisions = { heading = "D", fields = { decided = "" } }\n', "name of a field"),
+        ('decisions = { heading = "D", fields = { decided = " d" } }\n', "name of a field"),
+        ('decisions = { heading = "D", fields = { decided = "d\u3000" } }\n', "name of a field"),
+        ('decisions = { heading = "D", fields = { decided = "a：b" } }\n', "name of a field"),
+        ('decisions = { heading = "D", fields = { decided = "a: b" } }\n', "name of a field"),
+        ('decisions = { heading = "D", fields = { decided = "a:\\tb" } }\n', "name of a field"),
+        (
+            'decisions = { heading = "D", fields = { decided = "x", superseded_by = "x" } }\n',
+            "both",
+        ),
     ],
 )
 def test_role_declaration_errors_are_configuration_errors(tmp_path, body, expected):
@@ -664,6 +683,48 @@ def test_roles_at_different_levels_or_without_overlap_may_share_words(tmp_path):
         'acceptance_criteria = { heading = "Done" }\nsteps = { heading = "Do", match = "exact" }\n',
     )
     assert len(declared) == 2
+
+
+def test_decisions_declare_no_field_by_default(tmp_path):
+    (role,) = roles(tmp_path, 'decisions = { heading = "Decisions" }\n')
+    assert (role.name, role.headings) == ("decisions", ("Decisions",))
+    assert (role.prefix, role.level) == (False, 2)
+    assert (role.decided, role.superseded_by) == ("", "")
+
+
+def test_decisions_take_the_names_of_two_fields(tmp_path):
+    (role,) = roles(
+        tmp_path,
+        'decisions = { heading = "決定", level = 5, '
+        'fields = { decided = "日付", superseded_by = "置き換えられた" } }\n',
+    )
+    assert (role.level, role.decided, role.superseded_by) == (5, "日付", "置き換えられた")
+
+
+def test_each_field_of_decisions_is_optional(tmp_path):
+    (role,) = roles(tmp_path, 'decisions = { heading = "D", fields = {} }\n')
+    assert (role.decided, role.superseded_by) == ("", "")
+    (role,) = roles(tmp_path, 'decisions = { heading = "D", fields = { decided = "when:it" } }\n')
+    assert (role.decided, role.superseded_by) == ("when:it", "")
+
+
+def test_decisions_and_another_role_may_not_share_a_heading(tmp_path):
+    body = 'decisions = { heading = "X" }\nsteps = { heading = "X" }\n'
+    assert "can both be realized" in fail(
+        tmp_path, "schema = 1\n[issues]\n[issues.roles]\n" + body
+    )
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [('decided = ""', "欄の名前"), ('decided = "x", superseded_by = "x"', "同じ名前")],
+)
+def test_the_messages_on_the_fields_of_decisions_exist_in_japanese(tmp_path, fields, expected):
+    text = (
+        "schema = 1\nlang = 'ja'\n[issues]\n[issues.roles]\n"
+        f'decisions = {{ heading = "D", fields = {{ {fields} }} }}\n'
+    )
+    assert expected in fail(tmp_path, text)
 
 
 def test_the_role_messages_exist_in_japanese(tmp_path):

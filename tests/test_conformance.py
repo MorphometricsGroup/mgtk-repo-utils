@@ -172,7 +172,7 @@ def test_a_fence_indented_four_spaces_is_a_permitted_difference(body_conformance
     result = compared(body_conformance, "    ```\n## inside\n- [ ] inside\n    ```\n")
     assert result.mismatches == []
     assert set(result.permitted.values()) == {body_conformance.FENCE}
-    assert len(result.permitted) == 2
+    assert sorted(e.kind for e in result.permitted) == ["heading", "item", "task"]
 
 
 def test_an_html_block_other_than_a_comment_is_a_permitted_difference(body_conformance):
@@ -187,6 +187,35 @@ def test_task_items_and_headings_in_a_block_quote_are_a_permitted_difference(bod
     assert result.mismatches == []
     assert set(result.permitted.values()) == {body_conformance.QUOTE}
     assert len(result.permitted) == 2
+
+
+def test_the_lines_of_top_level_list_items_are_compared(body_conformance):
+    text = (
+        "## Decisions\n\n### D1. x\n\n- decided: a\n  b\nlazy\n\n  - nested\n"
+        "\n  ```\n  - c\n  ```\n\n- reason：d\n1. e\n\n### D2. y\n\n* f\n"
+    )
+    result = compared(body_conformance, text)
+    assert result.mismatches == [] and result.permitted == {}
+    mine, _ = body_conformance.reader_entries(text.split("\n"))
+    items = sorted((e.line, *e.detail) for e in mine if e.kind == "item")
+    assert items == [(4, 12), (14, 14), (15, 15), (19, 19)]
+
+
+def test_a_heading_indented_inside_a_list_item_is_a_permitted_difference(body_conformance):
+    result = compared(body_conformance, "- a\n  ### x\n  - b\n- c\n")
+    assert result.mismatches == []
+    assert set(result.permitted.values()) == {body_conformance.INDENTED_HEADING}
+
+
+def test_a_comment_line_indented_less_than_its_item_is_a_permitted_difference(body_conformance):
+    result = compared(body_conformance, "- a\n  <!-- one\ntwo -->\n- c\n")
+    assert result.mismatches == []
+    assert set(result.permitted.values()) == {body_conformance.LESS_INDENTED}
+
+
+def test_fenced_code_that_reaches_the_content_of_its_item_permits_nothing(body_conformance):
+    lines = "- a\n   ```\n  x\n   ```\n".split("\n")  # `x` is less indented than the fence only
+    assert body_conformance.item_differences(lines, set()) == []
 
 
 def test_a_difference_no_rule_permits_is_a_mismatch(body_conformance):

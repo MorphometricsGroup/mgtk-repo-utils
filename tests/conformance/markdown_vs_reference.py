@@ -6,12 +6,18 @@ usage: markdown_vs_reference.py ISSUE_DIR [ISSUE_DIR ...]
 Reads the body (the text after the frontmatter) of every issue file under each directory (the
 directory itself and its `items/` subdirectory) with `mgtk_repo_utils.markdown`, as `issues-roles`
 reads it (HTML comments skipped), and with markdown-it-py's CommonMark parser plus the task list
-plugin. It compares the ATX headings (line, level) and the task items (line, state `open` or
-`done`, line of the parent task item), and prints the number of files, the mismatches, and the
-permitted differences counted by the rule of section 18 each traces to: setext headings, the
-`other` state, a fence indented four or more spaces, HTML blocks other than comments, and task
-items or headings inside block quotes. Every other difference is a finding. Always exits 0: it is
-a report, not a gate.
+plugin. It compares the ATX headings (line, level), the task items (line, state `open` or `done`,
+line of the parent task item) and the top-level list items under every heading, those of the
+decision entries among them (line, last line that is not blank), and prints the number of files,
+the mismatches, and the permitted differences counted by the rule of section 18 each traces to:
+setext headings, the `other` state, a fence indented four or more spaces, HTML blocks other than
+comments, and task items or headings inside block quotes; and, for the lines a list item spans, a
+heading indented inside it and a line of fenced code or of a comment indented less than its
+content. Every other difference is a finding. Always exits 0: it is a report, not a gate.
+
+One difference of the reference's own is left to show as a finding: it lets a block quote, a
+thematic break or a list marker that is indented four or more columns interrupt a paragraph of a
+list item, where CommonMark reads a continuation line. No current item holds one.
 
 Needs markdown-it-py and mdit-py-plugins (development dependencies; the reader never imports them).
 """
@@ -36,17 +42,21 @@ OTHER = "task in the `other` state"
 FENCE = "fence indented four or more spaces"
 HTML = "HTML block other than a comment"
 QUOTE = "heading or task item inside a block quote"
+INDENTED_HEADING = "heading indented inside a list item"
+LESS_INDENTED = "fenced code or comment indented less than its list item"
 
 
 @dataclass(frozen=True)
 class Entry:
-    kind: str  # "heading" or "task"
+    kind: str  # "heading", "task" or "item"
     line: int  # index in the body, from 0
-    detail: tuple[object, ...]  # (level,) or (state, line of the parent task)
+    detail: tuple[object, ...]  # (level,), (state, line of the parent task) or (last line,)
 
     def describe(self) -> str:
         if self.kind == "heading":
             return f"heading level {self.detail[0]}"
+        if self.kind == "item":
+            return f"list item of {self.detail[0] - self.line + 1} line(s)"
         return f"task {self.detail[0]}, parent {self.detail[1]}"
 
 
@@ -69,6 +79,16 @@ def issue_files(directory: Path) -> list[Path]:
     return found
 
 
+def list_items(scanned: list[markdown.Line]) -> list[markdown.ListItem]:
+    """The top-level list items under every heading, and before the first."""
+    starts = [-1, *(s.index for s in markdown.sections(scanned, {})), len(scanned)]
+    return [
+        item
+        for start, end in zip(starts, starts[1:])
+        for item in markdown.read_items(scanned[start + 1 : end])
+    ]
+
+
 def reader_entries(lines: list[str]) -> tuple[set[Entry], list[tuple[int, int]]]:
     """Entries of the reader, and the line ranges of fenced code that an indented fence opens."""
     scanned = markdown.scan(lines, comments=True)
@@ -83,6 +103,7 @@ def reader_entries(lines: list[str]) -> tuple[set[Entry], list[tuple[int, int]]]
             walk(task.tasks, parent if task.state == "other" else task.index)
 
     walk(markdown.read_lists(scanned).tasks, None)
+    entries |= {Entry("item", item.index, (item.end - 1,)) for item in list_items(scanned)}
     return entries, indented_fences(scanned)
 
 
@@ -101,9 +122,28 @@ def indented_fences(scanned: list[markdown.Line]) -> list[tuple[int, int]]:
     return ranges
 
 
+def item_differences(lines: list[str], theirs: set[Entry]) -> list[tuple[int, int, str]]:
+    """Line ranges in which the list items may differ, each with the rule that permits it."""
+    scanned = markdown.scan(lines, comments=True)
+    headings = {s.index for s in markdown.sections(scanned, {})}
+    ranges: list[tuple[int, int, str]] = []
+    for entry in theirs:
+        if entry.kind == "item" and headings & set(range(entry.line + 1, entry.detail[0] + 1)):
+            ranges.append((entry.line, entry.detail[0], INDENTED_HEADING))
+    for item in list_items(scanned):
+        for line in scanned[item.index + 1 : item.end]:
+            text = line.text.expandtabs(4)
+            hidden = (line.fenced or line.commented) and text.strip()
+            if hidden and len(text) - len(text.lstrip()) < item.column:
+                ranges.append((item.index, item.end - 1, LESS_INDENTED))
+                break
+    return ranges
+
+
 def reference_entries(text: str) -> tuple[set[Entry], dict[Entry, str], list[tuple[int, int]]]:
     """Entries of the reference; the permitted reason of those the reader does not read; HTML blocks."""
     tokens = MarkdownIt("commonmark").use(tasklists_plugin).parse(text)
+    lines = text.split("\n")
     entries: set[Entry] = set()
     reasons: dict[Entry, str] = {}
     html: list[tuple[int, int]] = []
@@ -133,6 +173,11 @@ def reference_entries(text: str) -> tuple[set[Entry], dict[Entry, str], list[tup
                 entries.add(entry)
                 if quotes:
                     reasons[entry] = QUOTE
+            if token.level == 1:
+                last = token.map[1] - 1
+                while last > token.map[0] and not lines[last].strip():
+                    last -= 1
+                entries.add(Entry("item", token.map[0], (last,)))
             items.append((token.map[0], is_task))
         elif token.type == "list_item_close":
             items.pop()
@@ -146,11 +191,16 @@ def compare(lines: list[str]) -> Result:
     mismatches: list[Entry] = []
     permitted: dict[Entry, str] = {}
     sides: dict[Entry, str] = {}
+    spans = [(a, b, HTML) for a, b in html] + [(a, b, FENCE) for a, b in fences]
+    spans += item_differences(lines, theirs)
     for entry in sorted(mine ^ theirs, key=lambda e: (e.line, e.kind, str(e.detail))):
         side = "reader only" if entry in mine else "reference only"
         sides[entry] = side
         reason = None
-        if entry in theirs:
+        if entry.kind == "item":
+            overlap = (r for a, b, r in spans if a <= entry.detail[0] and entry.line <= b)
+            reason = next(overlap, None)
+        elif entry in theirs:
             reason = reasons.get(entry)
         elif entry.detail[0] == "other":
             reason = OTHER
