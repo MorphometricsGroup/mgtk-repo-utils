@@ -78,7 +78,36 @@ every run.
 repository enables — `[issues]`, `[freeze]`, `[links]`, `[clone]`. A table of a
 tool that is not installed is an unknown table; `mgtk-repo-utils tools` lists
 what is installed. The keys are specified in [docs/design.md](docs/design.md)
-(section 4, and 13 for `[clone]`).
+(section 4, 13 for `[clone]`, and 18 for `[issues.roles]`).
+
+### Declaring the roles of a tracker
+
+`issues-roles` gives a part of an item a role only where the repository
+declares which heading, or for `parent` which frontmatter key, holds it. Every
+role is optional; declare the ones the tracker writes, under its own names:
+
+```toml
+requires = "0.5"          # for `decisions`; the other roles need 0.4
+
+[issues.roles]
+acceptance_criteria = { heading = "Acceptance criteria" }
+steps = { heading = "Steps" }
+decisions = { heading = "Decisions", fields = { decided = "decided", superseded_by = "superseded_by" } }
+parent = { key = "parent" }
+```
+
+`parent` is read as one bare item id of the same tracker. Any other value, a
+prefixed one such as `issue:<id>` included, is reported as unresolved, and the
+child is not listed under its parent.
+
+To see what a tracker could declare, run the newest release on it before
+moving the pin: `uvx --from "git+https://…@<tag>" mgtk-repo-utils issues-roles`
+gives under `undeclared` the line of each heading that holds a checklist or
+dated entries. It does not point out decisions: declare `decisions` once an
+item has entries headed `D1. <sentence>` one level below a heading. Move the
+pin in the commit that adds the table, since an older release rejects it, and
+start a new repository from the newest release rather than from the pin of
+another one.
 
 ## Predecessor
 
