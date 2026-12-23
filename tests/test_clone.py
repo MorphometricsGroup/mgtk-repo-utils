@@ -103,7 +103,12 @@ class World:
         return {"name": name, "url": self.url(name)} | extra
 
     def run(self, *args: str, env: dict[str, str] | None = None):
-        base_env = {"HOME": str(self.home), "SRC": str(self.src), "GIT_TERMINAL_PROMPT": "0"}
+        base_env = {
+            "HOME": str(self.home),
+            "SRC": str(self.src),
+            "GIT_TERMINAL_PROMPT": "0",
+            "LC_ALL": "C",  # git's own output in English, whatever language the developer uses
+        }
         return self.repo.run(
             "clone",
             *args,
