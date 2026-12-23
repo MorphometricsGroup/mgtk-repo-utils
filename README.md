@@ -5,8 +5,8 @@ Repository-maintenance tools that several repositories need in the same form:
 - **issues-view** — a generated view over file-based issues, with layout and
   frontmatter checks
 - **issues-roles** — prints the items by the roles a repository declares in
-  `[issues.roles]` (acceptance criteria, steps, parent and children) as JSON,
-  for scripts that read a tracker without parsing it
+  `[issues.roles]` (acceptance criteria, steps, decisions, parent and
+  children) as JSON, for scripts that read a tracker without parsing it
 - **freeze-lint** — tracked files under a path, checked against an allowlist
 - **link-check** — relative Markdown links and heading anchors
 - **resolve** and **clone** — read the repository's registries of other

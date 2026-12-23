@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Body reading shared by the tools: fenced code, ATX headings, sections and task items
-(design sections 9 and 18).
+"""Body reading shared by the tools: fenced code, ATX headings, sections, task items and decision
+entries (design sections 9 and 18).
 
 The reader is a strict subset of CommonMark, written for this tool as the frontmatter reader is
 (section 6). `link-check`, the `field-or-h1` title of `issues-view` and `issues-roles` read the
@@ -20,6 +20,9 @@ CLOSING_HASHES = re.compile(r"(?:^|[ \t]+)#+$")
 LIST_MARKER = re.compile(r"([-+*]|(\d{1,9})[.)])(?=[ \t]|$)")
 THEMATIC_BREAK = re.compile(r"(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$")
 TASK_MARK = re.compile(r"\[(.)\](?=[ \t])")
+SETEXT_UNDERLINE = re.compile(r"(?:=+|-+)[ \t]*$")
+ENTRY_HEADING = re.compile(r"(D[0-9]+)\.[ \t]+(.+)$")
+SEPARATOR = re.compile(r"：|:(?=[ \t]|$)")  # between the name of a field and its value
 TAB_STOP = 4
 
 
@@ -28,6 +31,7 @@ class Line(NamedTuple):
     text: str
     fenced: bool  # inside fenced code, or a fence line itself
     commented: bool = False  # inside an HTML comment, when `scan` is asked to skip them
+    opens: bool = False  # the first line of fenced code or of a comment
 
 
 def frontmatter_end(lines: list[str]) -> int:
@@ -63,10 +67,10 @@ def scan(lines: list[str], comments: bool = False) -> list[Line]:
         if fence is None:
             if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
                 fence = (match.group(1)[0], len(match.group(1)))
-                scanned.append(Line(index, line, True))
+                scanned.append(Line(index, line, True, opens=True))
             elif comments and line.lstrip().startswith("<!--"):
                 in_comment = "-->" not in line.lstrip()[len("<!--") :]
-                scanned.append(Line(index, line, False, True))
+                scanned.append(Line(index, line, False, True, opens=True))
             else:
                 scanned.append(Line(index, line, False))
             continue
@@ -287,3 +291,185 @@ def read_lists(lines: Sequence[Line]) -> Lists:
         collecting = None
         paragraph = column - base < TAB_STOP and THEMATIC_BREAK.match(rest.rstrip()) is None
     return result
+
+
+@dataclass
+class ListItem:
+    """A list item at the top level: the lines it spans, as CommonMark ends it."""
+
+    index: int  # index of the item's first line
+    end: int  # index after its last line that is not blank
+    bullet: bool  # marked by `-`, `*` or `+`, not by a number
+    column: int  # its content column
+    lines: list[str]  # its text: each line without the indentation up to the content column
+
+
+def _dedent(text: str, column: int) -> str:
+    """`text` without its leading whitespace up to `column`.
+
+    A tab that straddles the column leaves the spaces beyond it.
+    """
+    reached = 0
+    for position, char in enumerate(text):
+        if reached >= column or char not in " \t":
+            return " " * (reached - column) + text[position:]
+        reached += TAB_STOP - reached % TAB_STOP if char == "\t" else 1
+    return ""
+
+
+def _opens_paragraph(content: str) -> tuple[bool, bool]:
+    """(a paragraph is open after a block begins with `content`, it stands in a block quote)."""
+    quoted = False
+    while content.startswith(">"):
+        quoted, content = True, content[1:].lstrip()
+    closed = (
+        not content
+        or THEMATIC_BREAK.match(content.rstrip())
+        or heading_level(content) is not None
+        or content.startswith("<!--")
+    )
+    return not closed, quoted
+
+
+def read_items(lines: Sequence[Line]) -> list[ListItem]:
+    """The top-level list items of a run of scanned lines without headings (section 18).
+
+    An item holds the lines indented to its content column, the lazy continuation lines of its open
+    paragraph, and the blank lines before a line it holds. Fenced code and a comment belong to it
+    whole when their first line does. Any other line ends it.
+    """
+    items: list[ListItem] = []
+    stack: list[tuple[int, str]] = []  # (content column, kind) of the open items, outermost first
+    paragraph = quoted = False  # a paragraph is open; it stands in a block quote
+    held = False  # the fenced code or the comment being read belongs to the item
+    bare = False  # the line before opened an item and has nothing after the marker
+
+    def hold(line: Line) -> None:
+        items[-1].lines.append(_dedent(line.text, items[-1].column))
+        if line.text.strip():
+            items[-1].end = line.index + 1
+
+    for line in lines:
+        text = line.text
+        column, position = _indent(text)
+        if line.fenced or line.commented:
+            if line.opens:
+                stack = [entry for entry in stack if entry[0] <= column]
+                held = bool(stack)
+            if held:
+                hold(line)
+            paragraph = bare = False
+            continue
+        rest = text[position:]
+        if not rest:
+            if bare:
+                stack.pop()  # an item that begins with a blank line holds no second one
+            if stack:
+                hold(line)
+            paragraph = bare = False
+            continue
+        bare = False
+        depth = sum(1 for entry in stack if entry[0] <= column)
+        base = stack[depth - 1][0] if depth else 0
+        indented = column - base >= TAB_STOP
+        # The line stands where the open paragraph does, so it may only interrupt or continue it.
+        inside = paragraph and not quoted and depth == len(stack)
+        rule = not indented and THEMATIC_BREAK.match(rest.rstrip()) is not None
+        if inside and not indented and SETEXT_UNDERLINE.match(rest):
+            if stack:
+                hold(line)
+            paragraph = False
+            continue
+        marker = None if indented or rule else LIST_MARKER.match(rest)
+        if marker is not None:
+            number = marker.group(2)
+            content = rest[marker.end() :].strip()
+            if inside and (not content or (number and int(number) != 1)):
+                marker = None
+        if marker is not None:
+            stack = stack[:depth]
+            if stack:
+                hold(line)
+            start = column
+            first = not stack
+            while marker is not None:
+                kind = marker.group(1)[-1]
+                after = start + marker.end()
+                start, content, code = _content(rest[marker.end() :], after)
+                stack.append((start, kind))
+                if first:
+                    bullet = not marker.group(2)
+                    items.append(ListItem(line.index, line.index + 1, bullet, start, [content]))
+                    first = False
+                rest = content
+                broken = code or THEMATIC_BREAK.match(content.rstrip())
+                marker = None if broken else LIST_MARKER.match(content)
+            paragraph, quoted = (False, False) if code else _opens_paragraph(content)
+            bare = not content
+            continue
+        if paragraph and (indented or not (rule or rest.startswith(">"))):
+            if stack:
+                hold(line)
+            continue
+        stack = stack[:depth]
+        if stack:
+            hold(line)
+        paragraph, quoted = (False, False) if indented else _opens_paragraph(rest)
+    for item in items:
+        del item.lines[item.end - item.index :]
+    return items
+
+
+@dataclass(frozen=True)
+class Field:
+    index: int  # index of the field's first line
+    name: str
+    value: str  # as written, with its line breaks
+
+
+@dataclass(frozen=True)
+class DecisionEntry:
+    """A heading `D<n>. <sentence>` and the named fields under it (section 18)."""
+
+    index: int  # index of the heading line
+    id: str
+    title: str
+    fields: tuple[Field, ...]
+
+
+def _field(item: ListItem) -> Field | None:
+    separator = SEPARATOR.search(item.lines[0])
+    if not item.bullet or separator is None:
+        return None
+    name = item.lines[0][: separator.start()].strip()
+    if not name:
+        return None
+    value = "\n".join([item.lines[0][separator.end() :], *item.lines[1:]])
+    return Field(item.index, name, value.strip())
+
+
+def read_entries(
+    lines: Sequence[Line], found: Sequence[Section], section: Section
+) -> list[DecisionEntry]:
+    """The decision entries of `section`, one of `found`, the sections of the scanned `lines`.
+
+    An entry stands one level below its section. Its fields are the top-level bullets with a
+    separator between its heading and the next heading of any level.
+    """
+    entries: list[DecisionEntry] = []
+    inside = [s for s in found if section.index < s.index < section.end]
+    for position, heading in enumerate(inside):
+        match = ENTRY_HEADING.match(heading.heading)
+        if match is None or heading.level != section.level + 1:
+            continue
+        end = inside[position + 1].index if position + 1 < len(inside) else section.end
+        fields = (_field(item) for item in read_items(lines[heading.index + 1 : end]))
+        entries.append(
+            DecisionEntry(
+                heading.index,
+                match.group(1),
+                match.group(2).strip(),
+                tuple(field for field in fields if field is not None),
+            )
+        )
+    return entries

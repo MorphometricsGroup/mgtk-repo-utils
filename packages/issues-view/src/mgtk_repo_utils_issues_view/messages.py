@@ -154,9 +154,9 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "文字列は含められない（決して一致しない）．値を直す",
     ),
     "cfg-role-level": (
-        "`{name}` must be an integer from 2 to 6, got {value}; use a heading level that "
+        "`{name}` must be an integer from 2 to {last}, got {value}; use a heading level that "
         "an item can hold below its title",
-        "`{name}` は 2 から 6 の整数でなければならない．{value} は不正．"
+        "`{name}` は 2 から {last} の整数でなければならない．{value} は不正．"
         "item のタイトルの下に置ける見出しレベルにする",
     ),
     "cfg-role-key": (
@@ -166,6 +166,19 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "`{name}` は frontmatter のキー名（[A-Za-z_][A-Za-z0-9_-]*）で，ツールが形を固定している"
         "キー（id，title，status，created，closed，blocked_by，priority，type）以外でなければ"
         "ならない．{value} は不正．別のキーにする",
+    ),
+    "cfg-role-field": (
+        "`{name}` must be the name of a field as the entries write it, got {value}. It cannot be "
+        "empty, have whitespace at either end, or hold a full-width colon or an ASCII colon "
+        "followed by a space or a tab. Fix the name.",
+        "`{name}` は，決定の項に書かれているとおりの欄の名前でなければならない．{value} は不正．"
+        "空にはできず，前後の空白，全角コロン，空白かタブの続く半角コロンは含められない．名前を直す",
+    ),
+    "cfg-role-field-twice": (
+        "`{name}` gives the name `{value}` to both `decided` and `superseded_by`. One field cannot "
+        "be both. Give each its own name.",
+        "`{name}` は `decided` と `superseded_by` に同じ名前 `{value}` を与えている．"
+        "1 つの欄が両方を兼ねることはできない．それぞれの欄の名前にする",
     ),
     "cfg-role-overlap": (
         "the roles `{first}` and `{second}` at level {level} can both be realized by one heading "

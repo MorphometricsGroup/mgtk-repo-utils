@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 
+import pytest
+
 from support import Repo, basic_repo
 
 ROLES = """\
@@ -469,3 +471,179 @@ def test_warnings_go_to_standard_error_and_leave_the_exit_code(tmp_path):
 def test_issues_roles_is_not_a_step_of_check(tmp_path):
     repo = tracker(tmp_path, {"20260101_a": item("20260101_a")})
     assert "issues-roles" not in repo.run("check").out
+
+
+# --- decisions (revision 8) --------------------------------------------------------------------
+
+DECISIONS = CONFIG + (
+    'decisions = { heading = "Decisions", '
+    'fields = { decided = "decided", superseded_by = "superseded_by" } }\n'
+)
+
+
+def decisions(tmp_path, body: str, config: str = DECISIONS) -> list[dict]:
+    return only(tmp_path, body, config)["roles"]["decisions"]
+
+
+def entries(tmp_path, *lines: str, config: str = DECISIONS) -> list[dict]:
+    (section,) = decisions(tmp_path, "\n".join(["## Decisions", *lines, ""]), config)
+    return section["entries"]
+
+
+def test_the_design_example_of_decisions_is_printed(tmp_path):
+    body = (
+        "\n## Decisions\n\n### D1. Keep the two outputs apart\n\n"
+        "- decided: 2026-01-01 (maintainer)\n- superseded_by: D2, 2026-01-05\n"
+        "\n### D2. Print one output\n\n- decided: 2026-01-05 (maintainer)\n"
+    )
+    repo = tracker(tmp_path, {"20260101_a": item("20260101_a", body)}, DECISIONS)
+    data = roles_of(repo)
+    assert data["schema"] == 1
+    assert data["declared"] == ["acceptance_criteria", "decisions", "parent", "steps"]
+    (entry,) = data["items"]
+    assert list(entry["roles"]) == ["acceptance_criteria", "decisions", "parent", "steps"]
+    assert entry["roles"]["decisions"] == [
+        {
+            "line": 8,
+            "heading": "Decisions",
+            "entries": [
+                {
+                    "line": 10,
+                    "id": "D1",
+                    "title": "Keep the two outputs apart",
+                    "decided": "2026-01-01",
+                    "superseded_by": {"id": "D2", "resolved": True},
+                    "fields": [
+                        {"line": 12, "name": "decided", "value": "2026-01-01 (maintainer)"},
+                        {"line": 13, "name": "superseded_by", "value": "D2, 2026-01-05"},
+                    ],
+                },
+                {
+                    "line": 15,
+                    "id": "D2",
+                    "title": "Print one output",
+                    "decided": "2026-01-05",
+                    "superseded_by": None,
+                    "fields": [{"line": 17, "name": "decided", "value": "2026-01-05 (maintainer)"}],
+                },
+            ],
+        }
+    ]
+    assert entry["undeclared"] == []
+
+
+def test_the_declared_names_are_the_trackers_own(tmp_path):
+    config = CONFIG + (
+        'decisions = { heading = "決定", '
+        'fields = { decided = "日付", superseded_by = "置き換えられた" } }\n'
+    )
+    body = (
+        "## 決定\n\n### D1. 一\n\n- 日付：2026-01-01\n- 置き換えられた：D2（2026-01-05）\n"
+        "\n### D2. 二\n\n- 日付： 2026-01-05\n- decided: 2020-01-01\n"
+    )
+    (section,) = decisions(tmp_path, body, config)
+    assert [(e["decided"], e["superseded_by"]) for e in section["entries"]] == [
+        ("2026-01-01", {"id": "D2", "resolved": True}),
+        ("2026-01-05", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        ([], None),
+        (["- reason: r"], None),
+        (["- decided: soon"], None),
+        (["- decided: 2026-02-30"], None),
+        (["- decided: 2026-01-011"], None),
+        (["- decided:"], None),
+        (["- decided:2026-01-01"], None),
+        (["- **decided**: 2026-01-01"], None),
+        (["- decided: **2026-01-01** (user)"], "2026-01-01"),
+        (["- decided:", "  2026-01-01"], "2026-01-01"),
+        (["- reason: r", "- decided: 2026-01-01"], "2026-01-01"),
+        (["- decided: 2026-01-01", "- decided: 2026-01-02"], "2026-01-01"),
+        (["- decided: soon", "- decided: 2026-01-01"], None),
+        (["- decided:", "- decided: 2026-01-01"], None),
+    ],
+)
+def test_an_entry_is_printed_with_its_date_or_null(tmp_path, lines, expected):
+    (entry,) = entries(tmp_path, "### D1. x", *lines)
+    assert entry["decided"] == expected
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        ([], None),
+        (["- superseded_by:"], None),
+        (["- superseded_by: <!-- D<n>, date -->"], None),
+        (["- superseded_by:", "  <!-- D2,", "  a date -->"], None),
+        (["- superseded_by: D2"], {"id": "D2", "resolved": True}),
+        (["- superseded_by: D2に"], {"id": "D2", "resolved": True}),
+        (["- superseded_by:", "  D2"], {"id": "D2", "resolved": True}),
+        (["- superseded_by:", "- superseded_by: D2"], {"id": "D2", "resolved": True}),
+        (["- superseded_by: D2", "- superseded_by: D9"], {"id": "D2", "resolved": True}),
+        (
+            ["- superseded_by: none", "- superseded_by: D2"],
+            {"id": None, "resolved": False, "reason": "no-id"},
+        ),
+        (["- superseded_by: D1"], {"id": "D1", "resolved": False, "reason": "self"}),
+        (["- superseded_by: D9"], {"id": "D9", "resolved": False, "reason": "no-entry"}),
+        (["- superseded_by: D02"], {"id": "D02", "resolved": False, "reason": "no-entry"}),
+        (["- superseded_by: D2b"], {"id": None, "resolved": False, "reason": "no-id"}),
+        (["- superseded_by: **D2**"], {"id": None, "resolved": False, "reason": "no-id"}),
+        (["- superseded_by: none"], {"id": None, "resolved": False, "reason": "no-id"}),
+        (["- superseded_by: see D2"], {"id": None, "resolved": False, "reason": "no-id"}),
+        (["- supersedes: D2", "- reason: D2 narrows it"], None),
+        (["#### Notes", "- superseded_by: D2"], None),
+        (["- reason: r", "  - superseded_by: D2"], None),
+    ],
+)
+def test_what_replaces_an_entry(tmp_path, lines, expected):
+    first, _ = entries(tmp_path, "### D1. x", *lines, "### D2. y", "- supersedes: D1")
+    assert first["superseded_by"] == expected
+
+
+def test_a_field_that_is_not_declared_is_absent_and_not_null(tmp_path):
+    lines = ("### D1. x", "- decided: 2026-01-01", "- superseded_by: D2")
+    (entry,) = entries(tmp_path, *lines, config=CONFIG + 'decisions = { heading = "Decisions" }\n')
+    assert list(entry) == ["line", "id", "title", "fields"]
+    assert [f["name"] for f in entry["fields"]] == ["decided", "superseded_by"]
+    only_date = 'decisions = { heading = "Decisions", fields = { decided = "decided" } }\n'
+    (entry,) = entries(tmp_path / "b", *lines, config=CONFIG + only_date)
+    assert list(entry) == ["line", "id", "title", "decided", "fields"]
+
+
+def test_two_entries_with_one_id_are_both_printed_and_self_is_tested_first(tmp_path):
+    found = entries(tmp_path, "### D1. x", "- superseded_by: D1", "### D1. y")
+    assert [e["title"] for e in found] == ["x", "y"]
+    assert found[0]["superseded_by"] == {"id": "D1", "resolved": False, "reason": "self"}
+
+
+def test_an_entry_may_be_replaced_by_one_of_another_section_of_the_item(tmp_path):
+    body = "## Decisions\n### D1. x\n- superseded_by: D2\n## A\n## Decisions\n### D2. y\n"
+    first, second = decisions(tmp_path, body)
+    assert first["entries"][0]["superseded_by"] == {"id": "D2", "resolved": True}
+    assert [e["id"] for e in second["entries"]] == ["D2"]
+
+
+def test_a_section_without_entries_and_an_item_without_the_section_differ(tmp_path):
+    assert entries(tmp_path, "1. an older decision", "### Notes") == []
+    assert decisions(tmp_path / "b", "## A\n### D1. x\n") == []
+
+
+def test_a_section_of_decisions_that_is_not_declared_has_no_shape(tmp_path):
+    body = "## Decisions\n### D1. x\n- decided: 2026-01-01\n"
+    assert only(tmp_path, body)["undeclared"] == []
+
+
+def test_the_other_roles_read_the_same_beside_decisions(tmp_path):
+    body = (
+        "## Acceptance Criteria\n- [x] a\n## Decisions\n### D1. x\n- decided: 2026-01-01\n"
+        "- [ ] b\n## Steps\n- [ ] c\n"
+    )
+    with_decisions = only(tmp_path, body, DECISIONS)["roles"]
+    without = only(tmp_path / "b", body)["roles"]
+    del with_decisions["decisions"]
+    assert with_decisions == without

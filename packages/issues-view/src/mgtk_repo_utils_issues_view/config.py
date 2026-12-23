@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 
 from mgtk_repo_utils.config import READ_MODES, SEVERITIES, ConfigError, Table
+from mgtk_repo_utils.markdown import SEPARATOR
 from mgtk_repo_utils.report import LANGS, message
 from mgtk_repo_utils.tool import TableSpec
 
@@ -14,8 +15,9 @@ SHOW_PARTS = ("counts", "active", "deferred")
 DEFAULT_ID_PATTERN = r"\d{8}_[a-z0-9-]+"
 MARKER_RE = re.compile(r"[a-z0-9-]+")
 KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")  # the frontmatter key syntax of section 6
-HEADING_ROLES = ("acceptance_criteria", "steps")
+HEADING_ROLES = ("acceptance_criteria", "steps", "decisions")
 KEY_ROLES = ("parent",)
+ENTRY_FIELDS = ("decided", "superseded_by")  # the fields of a decision the tool reads
 # Keys whose shape the tools fix (section 6); a role cannot read them as a scalar.
 FIXED_KEYS = ("id", "title", "status", "created", "closed", "blocked_by", "priority", "type")
 LEVELS = (2, 3, 4, 5, 6)
@@ -38,13 +40,19 @@ class ViewConfig:
 
 @dataclass(frozen=True)
 class RoleConfig:
-    """A declared role (design section 18): a heading role has `headings`, a key role a `key`."""
+    """A declared role (design section 18): a heading role has `headings`, a key role a `key`.
+
+    `decided` and `superseded_by` are the names a tracker gives those fields of a decision, empty
+    when it declares none.
+    """
 
     name: str
     headings: tuple[str, ...] = ()
     prefix: bool = False  # `match = "prefix"`
     level: int = 2
     key: str = ""
+    decided: str = ""
+    superseded_by: str = ""
 
 
 @dataclass(frozen=True)
@@ -136,7 +144,7 @@ def _parse_roles(table: Table, lang: str) -> tuple[RoleConfig, ...]:
                     choices=", ".join(HEADING_ROLES + KEY_ROLES),
                 )
             )
-        entry = Table(raw, dotted, lang, ("heading", "match", "level", "key"))
+        entry = Table(raw, dotted, lang, ("heading", "match", "level", "key", "fields"))
         if name in KEY_ROLES:
             roles.append(_parse_key_role(name, entry, lang))
         else:
@@ -146,7 +154,7 @@ def _parse_roles(table: Table, lang: str) -> tuple[RoleConfig, ...]:
 
 
 def _parse_key_role(name: str, entry: Table, lang: str) -> RoleConfig:
-    for given in ("heading", "match", "level"):
+    for given in ("heading", "match", "level", "fields"):
         if entry.has(given):
             raise ConfigError(
                 message(lang, "cfg-role-kind", name=entry.dotted(given), role=name, expected="key")
@@ -162,10 +170,13 @@ def _parse_key_role(name: str, entry: Table, lang: str) -> RoleConfig:
 
 
 def _parse_heading_role(name: str, entry: Table, lang: str) -> RoleConfig:
-    if entry.has("key"):
-        raise ConfigError(
-            message(lang, "cfg-role-kind", name=entry.dotted("key"), role=name, expected="heading")
-        )
+    for given in ("key",) if name == "decisions" else ("key", "fields"):
+        if entry.has(given):
+            raise ConfigError(
+                message(
+                    lang, "cfg-role-kind", name=entry.dotted(given), role=name, expected="heading"
+                )
+            )
     if not entry.has("heading"):
         raise ConfigError(message(lang, "cfg-required", name=entry.dotted("heading")))
     raw = entry.raw["heading"]
@@ -178,13 +189,42 @@ def _parse_heading_role(name: str, entry: Table, lang: str) -> RoleConfig:
         raise ConfigError(message(lang, "cfg-role-heading", name=entry.dotted("heading")))
     match = entry.enum("match", "exact", ("exact", "prefix"))
     level = entry.raw.get("level", 2)
-    if isinstance(level, bool) or not isinstance(level, int) or level not in LEVELS:
+    levels = LEVELS[:-1] if name == "decisions" else LEVELS  # its entries stand one level below
+    if isinstance(level, bool) or not isinstance(level, int) or level not in levels:
         raise ConfigError(
-            message(lang, "cfg-role-level", name=entry.dotted("level"), value=repr(level))
+            message(
+                lang,
+                "cfg-role-level",
+                name=entry.dotted("level"),
+                last=levels[-1],
+                value=repr(level),
+            )
         )
     return RoleConfig(
-        name=name, headings=tuple(headings), prefix=match == "prefix", level=level
+        name=name,
+        headings=tuple(headings),
+        prefix=match == "prefix",
+        level=level,
+        **_parse_entry_fields(entry, lang),
     )
+
+
+def _parse_entry_fields(entry: Table, lang: str) -> dict[str, str]:
+    fields = entry.table("fields", ENTRY_FIELDS)
+    if fields is None:
+        return {}
+    names = {key: fields.string(key, "") for key in fields.raw}
+    for key, value in names.items():
+        # A colon that ends the name is part of it, so the name is searched as if more followed.
+        if not value or value != value.strip() or SEPARATOR.search(value + "."):
+            raise ConfigError(
+                message(lang, "cfg-role-field", name=fields.dotted(key), value=repr(value))
+            )
+    if len(set(names.values())) < len(names):
+        raise ConfigError(
+            message(lang, "cfg-role-field-twice", name=fields.name, value=names["decided"])
+        )
+    return names
 
 
 def _check_overlaps(roles: list[RoleConfig], lang: str) -> None:

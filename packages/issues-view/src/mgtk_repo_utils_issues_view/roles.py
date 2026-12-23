@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 TOOL = "issues-roles"
 SCHEMA = 1
 DATED_ENTRY = re.compile(r"(?:\*\*|__|\*|_)?(\d{4}-\d{2}-\d{2})(?!\d)")
+ENTRY_ID = re.compile(r"D[0-9]+(?![A-Za-z0-9])")
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 
 
 def heading_rules(roles: tuple[RoleConfig, ...]) -> dict[str, markdown.HeadingRule]:
@@ -47,15 +49,16 @@ def _holds_decided_task(tasks: list[markdown.Task]) -> bool:
     return any(t.state != "other" or _holds_decided_task(t.tasks) for t in tasks)
 
 
-def _is_dated(text: str) -> bool:
+def _leading_date(text: str) -> str | None:
+    """The valid date `text` begins with, possibly emphasised, or None."""
     match = DATED_ENTRY.match(text)
     if match is None:
-        return False
+        return None
     try:
         date.fromisoformat(match.group(1))
     except ValueError:
-        return False
-    return True
+        return None
+    return match.group(1)
 
 
 def _shapes(scanned: list[markdown.Line], section: markdown.Section, subs: list[str]) -> list[str]:
@@ -63,9 +66,64 @@ def _shapes(scanned: list[markdown.Line], section: markdown.Section, subs: list[
     shapes: list[str] = []
     if _holds_decided_task(lists.tasks):
         shapes.append("checklist")
-    if any(_is_dated(text) for text in lists.texts + subs):
+    if any(_leading_date(text) for text in lists.texts + subs):
         shapes.append("dated-entries")
     return shapes
+
+
+def _superseded_by(
+    entry: markdown.DecisionEntry, name: str, ids: set[str]
+) -> dict[str, object] | None:
+    """What replaced the entry, read from its field `name`; None when nothing did."""
+    values = (field.value for field in entry.fields if field.name == name)
+    value = next((v for v in values if COMMENT.sub("", v).strip()), None)
+    if value is None:
+        return None
+    match = ENTRY_ID.match(value)
+    if match is None:
+        return {"id": None, "resolved": False, "reason": "no-id"}
+    ident = match.group(0)
+    if ident == entry.id:
+        return {"id": ident, "resolved": False, "reason": "self"}
+    if ident not in ids:
+        return {"id": ident, "resolved": False, "reason": "no-entry"}
+    return {"id": ident, "resolved": True}
+
+
+def _entry(
+    entry: markdown.DecisionEntry, role: RoleConfig, ids: set[str], body_line: int
+) -> dict[str, object]:
+    printed: dict[str, object] = {
+        "line": body_line + entry.index,
+        "id": entry.id,
+        "title": entry.title,
+    }
+    if role.decided:
+        value = next((f.value for f in entry.fields if f.name == role.decided), "")
+        printed["decided"] = _leading_date(value)
+    if role.superseded_by:
+        printed["superseded_by"] = _superseded_by(entry, role.superseded_by, ids)
+    printed["fields"] = [
+        {"line": body_line + field.index, "name": field.name, "value": field.value}
+        for field in entry.fields
+    ]
+    return printed
+
+
+def _decisions(
+    scanned: list[markdown.Line], found: list[markdown.Section], role: RoleConfig, body_line: int
+) -> list[dict[str, object]]:
+    """The sections that realize `decisions`, each with its entries."""
+    read = [(s, markdown.read_entries(scanned, found, s)) for s in found if s.role == role.name]
+    ids = {entry.id for _, entries in read for entry in entries}
+    return [
+        {
+            "line": body_line + section.index,
+            "heading": section.heading,
+            "entries": [_entry(entry, role, ids, body_line) for entry in entries],
+        }
+        for section, entries in read
+    ]
 
 
 def read_item(item: Item, roles: tuple[RoleConfig, ...]) -> dict[str, object]:
@@ -75,6 +133,9 @@ def read_item(item: Item, roles: tuple[RoleConfig, ...]) -> dict[str, object]:
     realized: dict[str, object] = {}
     for role in roles:
         if not role.headings:
+            continue
+        if role.name == "decisions":
+            realized[role.name] = _decisions(scanned, found, role, item.body_line)
             continue
         realized[role.name] = [
             {

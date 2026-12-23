@@ -7,6 +7,8 @@ from mgtk_repo_utils.markdown import (
     heading_level,
     heading_text,
     outside_fences,
+    read_entries,
+    read_items,
     read_lists,
     scan,
     sections,
@@ -379,3 +381,215 @@ def test_task_items_in_fences_and_comments_are_not_read():
 def test_every_list_item_text_is_collected_after_its_marker():
     lists = read_lists(scan(["- plain", "  1. [x] done", "-", "* * *"]))
     assert lists.texts == ["plain", "[x] done", ""]
+
+
+# --- top-level list items and the lines they span (section 18, Decision entries) --------------
+
+
+def spans(text):
+    """(first line, line after the last) of every top-level list item."""
+    return [(item.index, item.end) for item in read_items(scan(text.split("\n"), comments=True))]
+
+
+def texts(text):
+    return ["\n".join(item.lines) for item in read_items(scan(text.split("\n"), comments=True))]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("- a\n- b", [(0, 1), (1, 2)]),
+        ("- a\n  b\n- c", [(0, 2), (2, 3)]),
+        ("- a\nlazy\n- c", [(0, 2), (2, 3)]),
+        ("- a\n\nnot lazy after a blank line", [(0, 1)]),
+        ("- a\n\n  second paragraph\n\nout", [(0, 3)]),
+        ("- a\n\n\n- b\n\n", [(0, 1), (3, 4)]),
+        ("- a\n  - nested\n  - nested\n- b", [(0, 3), (3, 4)]),
+        ("- a\n  - nested\nlazy under the nested item\n- b", [(0, 3), (3, 4)]),
+        ("- a\n - b\n  - c", [(0, 1), (1, 2), (2, 3)]),
+        ("- a\n* b\n+ c", [(0, 1), (1, 2), (2, 3)]),
+        ("- a\n2. b", [(0, 1), (1, 2)]),
+        ("- a\n  2. not a list, since it would interrupt the paragraph", [(0, 2)]),
+        ("- a\n***\nout", [(0, 1)]),
+        ("- a\n> quote\nstill the quote", [(0, 1)]),
+        ("- a\n  > quote\nlazy in the quote", [(0, 3)]),
+        ("- a\n  >\nout", [(0, 2)]),
+        ("- a\n  ---\nout, after a setext heading", [(0, 2)]),
+        ("- a\n  ===\nout, after a setext heading", [(0, 2)]),
+        ("- a\n  ***\nout, after a thematic break", [(0, 2)]),
+        ("-\n  a", [(0, 2)]),
+        ("-\n\n  not in the empty item", [(0, 1)]),
+        ("- a\n  -\n\n      code, since the nested item ended\nout", [(0, 4)]),
+        ("- # heading\nout", [(0, 1)]),
+        ("-     code\nout", [(0, 1)]),
+        ("- a\n\n      code\nout", [(0, 3)]),
+        ("- - a\n\n      b\nlazy", [(0, 4)]),
+        ("text\n- a", [(1, 2)]),
+        ("text\n    - not a list, but the paragraph", []),
+    ],
+)
+def test_the_lines_a_top_level_item_spans(text, expected):
+    assert spans(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("- a\n  ```\n  x\n\n  y\n  ```\n- b", [(0, 6), (6, 7)]),
+        ("- a\n  ```\nless indented\n  ```\n- b", [(0, 4), (4, 5)]),
+        ("- a\n```\n- x\n```\n- b", [(0, 1), (4, 5)]),
+        ("- a\n  ```\n  x\n  ```\n```\ny\n```", [(0, 4)]),
+        ("- a\n  <!-- one\ntwo -->\n  b\n- c", [(0, 4), (4, 5)]),
+        ("- a\n<!-- - x -->\n  - b", [(0, 1), (2, 3)]),
+        ("- a\n  <!-- one -->\n<!-- two -->", [(0, 2)]),
+        ("- a\n  <!-- one -->\nout, since a comment is not a paragraph", [(0, 2)]),
+    ],
+)
+def test_fenced_code_and_comments_belong_whole_to_the_item_that_opens_them(text, expected):
+    assert spans(text) == expected
+
+
+def test_the_lines_of_an_item_lose_the_indentation_up_to_its_content():
+    assert texts("- a\n  b\n    c\nlazy\n\n  - d") == ["a\nb\n  c\nlazy\n\n- d"]
+    assert texts("-   a\n    b\n  lazy") == ["a\nb\nlazy"]
+    assert texts("- a\n\tb") == ["a\n  b"]
+
+
+def test_an_item_says_whether_a_bullet_marks_it():
+    items = read_items(scan(["- a", "1. b", "2) c", "+ d"]))
+    assert [item.bullet for item in items] == [True, False, False, True]
+
+
+# --- decision entries --------------------------------------------------------------------------
+
+DECISIONS = {"decisions": HeadingRule(2, ("Decisions",)), "steps": HeadingRule(2, ("Steps",))}
+
+
+def entries_of(text, rules=DECISIONS):
+    scanned = scan(text.split("\n"), comments=True)
+    found = sections(scanned, rules)
+    return [e for s in found if s.role == "decisions" for e in read_entries(scanned, found, s)]
+
+
+def fields_of(*lines):
+    (entry,) = entries_of("\n".join(["## Decisions", "### D1. x", *lines]))
+    return [(field.name, field.value) for field in entry.fields]
+
+
+@pytest.mark.parametrize(
+    ("heading", "expected"),
+    [
+        ("### D1. x", ("D1", "x")),
+        ("### D0. x", ("D0", "x")),
+        ("### D01. x", ("D01", "x")),
+        ("### D12.\tx y ###", ("D12", "x y")),
+        ("### D1.   x", ("D1", "x")),
+        ("### D2.5. x", None),
+        ("### D3 x", None),
+        ("### D4.", None),
+        ("### D5.x", None),
+        ("### D４. x", None),
+        ("### D1．x", None),
+        ("### d1. x", None),
+        ("### Notes", None),
+        ("#### D1. x", None),
+    ],
+)
+def test_the_headings_that_are_entries(heading, expected):
+    found = [(e.id, e.title) for e in entries_of(f"## Decisions\n\n{heading}\n")]
+    assert found == ([expected] if expected else [])
+
+
+def test_entries_stand_one_level_below_their_section():
+    rules = {"decisions": HeadingRule(3, ("Decisions",))}
+    text = "## A\n### Decisions\n#### D1. x\n##### D2. y\n### D3. z"
+    assert [(e.id, e.index) for e in entries_of(text, rules)] == [("D1", 2)]
+
+
+def test_an_entry_outside_a_declared_section_is_not_read():
+    assert entries_of("## Design\n### D1. x\n- decided: 2026-01-01") == []
+
+
+def test_a_heading_of_another_role_ends_the_section_and_its_entries():
+    rules = {**DECISIONS, "steps": HeadingRule(4, ("Steps",))}
+    text = "## Decisions\n### D1. x\n- a: b\n#### Steps\n- c: d\n### D2. y"
+    (entry,) = entries_of(text, rules)
+    assert (entry.id, [f.name for f in entry.fields]) == ("D1", ["a"])
+
+
+def test_the_fields_have_their_line_name_and_value():
+    (entry,) = entries_of("## Decisions\n\n### D1. x\n\n- decided: 2026-01-01 (user)\n- 理由：b\n")
+    assert [(f.index, f.name, f.value) for f in entry.fields] == [
+        (4, "decided", "2026-01-01 (user)"),
+        (5, "理由", "b"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("- a: b", ("a", "b")),
+        ("- a:\tb", ("a", "b")),
+        ("- a：b", ("a", "b")),
+        ("- a：　b", ("a", "b")),
+        ("- a： 2026-01-01", ("a", "2026-01-01")),
+        ("- a:   b", ("a", "b")),
+        ("- a:", ("a", "")),
+        ("- a：", ("a", "")),
+        ("- a : b", ("a", "b")),
+        ("- a: b：c", ("a", "b：c")),
+        ("- a：b: c", ("a", "b: c")),
+        ("- a:b: c", ("a:b", "c")),
+        ("- 12:30 start: b", ("12:30 start", "b")),
+        ("- see https://example.org/: b", ("see https://example.org/", "b")),
+        ("- **a**: b", ("**a**", "b")),
+        ("* a: b", ("a", "b")),
+        ("+ a: b", ("a", "b")),
+        ("- a:b", None),
+        ("- https://example.org", None),
+        ("- no separator", None),
+        ("- : b", None),
+        ("- ：b", None),
+        ("1. a: b", None),
+        ("a: b", None),
+    ],
+)
+def test_the_name_and_the_value_of_a_field(line, expected):
+    assert fields_of(line) == ([expected] if expected else [])
+
+
+def test_a_value_runs_to_the_end_of_its_item_with_its_line_breaks():
+    assert fields_of(
+        "- reason: 一行目，",
+        "  二行目",
+        "lazy",
+        "",
+        "  second paragraph",
+        "  - nested: item",
+        "",
+        "  ```",
+        "  - code: x",
+        "  ```",
+        "  <!-- a: note -->",
+        "",
+        "- next: y",
+    ) == [
+        (
+            "reason",
+            "一行目，\n二行目\nlazy\n\nsecond paragraph\n- nested: item\n\n"
+            "```\n- code: x\n```\n<!-- a: note -->",
+        ),
+        ("next", "y"),
+    ]
+
+
+def test_a_value_may_begin_on_the_line_after_its_name():
+    assert fields_of("- superseded_by:", "  D2") == [("superseded_by", "D2")]
+
+
+def test_a_heading_of_any_level_ends_the_fields_of_an_entry():
+    assert fields_of("- a: b", "#### Notes", "- c: d") == [("a", "b")]
+
+
+def test_fields_in_a_fence_or_a_comment_are_not_read():
+    assert fields_of("```", "- a: b", "```", "<!--", "- c: d", "-->", "- e: f") == [("e", "f")]
