@@ -50,5 +50,11 @@ hook regenerates it when a status changes (`prek install` once per clone;
 `pre-commit install` also works); CI verifies that it matches.
 
 <!-- BEGIN GENERATED: issues-active -->
-active 0 (in_progress 0, blocked 0, open 0) / deferred 0 / done 5 (closed 5, wont_fix 0)
+active 1 (in_progress 0, blocked 0, open 1) / deferred 0 / done 5 (closed 5, wont_fix 0)
+
+### open
+
+| issue | title | priority | created |
+|---|---|---|---|
+| [`20261224_parent-with-issue-prefix`](items/20261224_parent-with-issue-prefix.md) | Issues: resolve a parent written as `issue:<id>`, the form three trackers declare | medium | 2026-12-24 |
 <!-- END GENERATED: issues-active -->
