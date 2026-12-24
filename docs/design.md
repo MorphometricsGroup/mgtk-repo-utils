@@ -1,12 +1,14 @@
 # mgtk-repo-utils — design
 
-Status: revision 8 (2026-12-23), current for mgtk-repo-utils from 0.1.1; the
+Status: revision 9 (2026-12-24), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
 released in 0.2.0, the warning of section 7 for an untracked item
 (revision 6.2) in 0.3.0, the role declarations and the `issues-roles`
 command of section 18 (revisions 7 and 7.1) in 0.4.0, and the role
-`decisions` of section 18 (revision 8) in 0.5.0. Revision 6.3 changes the
-release process only, and revision 7.2 corrects section 12.
+`decisions` of section 18 (revision 8) in 0.5.0. The prefix of a `parent`
+value (section 18, revision 9) is designed for 0.6.0 and not implemented.
+Revision 6.3 changes the release process only, and revision 7.2 corrects
+section 12.
 mgtk-repo-utils is the successor of **repo-kit**
 (`MorphometricsGroup/repo-kit`, releases 0.1.0 to 0.3.0, which shipped as a
 copy committed into each consumer); this document continues repo-kit's design
@@ -106,7 +108,9 @@ consumer configures it, and what each tool does.
 - Detecting that a newer release exists. `prek update` does that for the
   consumer that asks; `pin` only proves that the pin is a commit.
 - Repository-specific conventions (a ban on a particular character, a
-  reference syntax). They stay in the repository that holds them.
+  reference syntax). They stay in the repository that holds them. Where
+  reading an item needs one, the repository declares it and the tool fixes
+  none: the prefix of a `parent` (section 18, revision 9).
 - Interpreting what an item says (revision 7). `issues-roles` reads a
   declared section by the shape its role key fixes — a checklist's items,
   their state and their nesting; a decision's entries and their fields
@@ -375,6 +379,27 @@ a date and 8 without, and 6 sections with no entry, whose decisions have
 another form; the 3 replaced entries resolved to the entry that
 replaces them, no sub-heading of another form in those sections, and the same
 list items under every entry as markdown-it-py finds.
+
+### Background of the parent's prefix (revision 9)
+
+Revision 7 fixed a `parent` value as one bare item id when no item of the
+measured trackers had a parent. An item filed from outside the tool's own
+work (issue `20261224_parent-with-issue-prefix`) reported that three trackers
+declare another form for a parent in the same tracker, `issue:<id>`: a
+prefix that tells an item from the other things their references name, such
+as a document's path. One of the three is a template's, whose check refuses a
+bare id. Checked on 2026-12-24 against release 0.5.0:
+
+- A value `issue:<id>` is reported as `no-item` and its item is not among the
+  parent's `children`; `issues-view --check` passes and says nothing of it.
+- No item of the trackers cloned on the maintainer's machine writes a
+  `parent` yet, in either form.
+- An id that the default `id_pattern` accepts holds no colon, so a prefixed
+  value and a bare id cannot be taken for one another there.
+
+Precedent: a repository on GitHub declares the "reference prefix" (`JIRA-`)
+of an outside tracker for its autolinks (GitHub Docs, "Configuring autolinks
+to reference external resources", read on 2026-12-24).
 
 ## Alternatives considered
 
@@ -661,6 +686,38 @@ decisions (revision 8).
 - **Why not chosen:** the names a tracker uses are the tracker's own; that is
   what `[issues.roles]` is for.
 
+### W. Decline: a tracker writes the bare id
+- **Approach:** the value stays one bare id; a tracker with another form
+  changes its convention.
+- **Pros:** nothing to declare or to implement, and one form everywhere.
+- **Cons:** three conventions, and a check that a template ships, change to
+  fit one reader; a parent in the same tracker would no longer be written as
+  the end of the form they have for one in another repository.
+- **Why not chosen:** it is the strongest rival, since no item would have to
+  change. The three trackers keep their form all the same, and would go
+  without lists of children; one declared string gives them the lists.
+
+### X. The prefix `issue:` read in every tracker
+- **Approach:** the tool drops a leading `issue:` from any `parent` value; or,
+  more loosely, takes the id found at the end of the value.
+- **Pros:** nothing to declare; the smallest change.
+- **Cons:** the tool fixes a word of some trackers' reference syntax, and the
+  next prefix is another request; a release that does not know the form
+  reports every parent as `no-item`, with no error unless the file also sets
+  `requires`. Taking the id at the end would resolve a parent of another
+  repository to an item of this one.
+- **Why not chosen:** Non-goals leave a reference syntax to the repository
+  that holds it, as section 18 leaves the names of headings and fields.
+
+### Y. A pattern or a template for the value
+- **Approach:** `parent = { key = "parent", form = "issue:<id>" }`, or a
+  regular expression with a group for the id.
+- **Pros:** also covers text after the id.
+- **Cons:** a placeholder is a small grammar of its own, and a pattern cannot
+  be checked for what it will match, which is why headings have none (section
+  18). No measured tracker writes anything after the id.
+- **Why not chosen:** a literal prefix covers every form seen.
+
 ## Chosen approach: one repository, one release, two ways in; a pin per consumer, authority in configuration
 
 mgtk-repo-utils is one repository holding several Python distributions in a uv
@@ -744,6 +801,13 @@ replaces it. Every field is printed under the tracker's own name. Easier: a
 reader shows which decisions are in force without parsing an item. Harder: a
 field name declared wrongly leaves the date or the replacement empty without
 an error, as a wrong heading does.
+
+Revision 9 lets the declaration of `parent` name the prefix a tracker writes
+before the id. Easier: a tracker keeps its own form of reference and still
+gets its lists of children, and an older release stops on the key instead of
+reporting every parent as missing. Harder: one more key to declare; a tracker
+that writes a prefix and does not declare it sees that only in the output of
+`issues-roles`.
 
 ## Detailed design
 
@@ -1079,6 +1143,7 @@ steps = { heading = ["手順", "Steps"], match = "prefix", level = 2 }
 parent = { key = "parent" }
 # revision 8, requires = "0.5"
 decisions = { heading = "Decisions", fields = { decided = "decided", superseded_by = "superseded_by" } }
+# revision 9, requires = "0.6": parent = { key = "parent", prefix = "issue:" }
 
 [freeze]
 paths = [".vscode"]
@@ -1112,8 +1177,8 @@ absent:
   `extra_columns = {}`,
   `sort = ["created"]`, `group_by = ""`, `empty = "nothing"`.
 - `[issues.roles]`: no role is declared. A declared heading role defaults to
-  `match = "exact"` and `level = 2`, and `decisions` to no declared field
-  (section 18).
+  `match = "exact"` and `level = 2`, `decisions` to no declared field, and
+  `parent` to no prefix (section 18).
 - `[freeze]`: `allow = []`, `mode = "subset"`, `reason = ""`; `paths` required.
 - `[links]`: `anchors = false`, `exclude = []`, `ignore_targets = []`.
 
@@ -1597,10 +1662,22 @@ the commit a second time.
   1; a file that uses it sets `requires = "0.4"`, since an older release
   stops on it as an unknown table. The role key `decisions` arrives in 0.5.0
   (revision 8), within schema 1; a file that declares it sets
-  `requires = "0.5"`, since 0.4.0 stops on it as an unknown role key.
+  `requires = "0.5"`, since 0.4.0 stops on it as an unknown role key. The
+  key `prefix` of `parent` arrives in 0.6.0 (revision 9), within schema 1; a
+  file that uses it sets `requires = "0.6"`, since 0.5.0 stops on it as an
+  unknown key.
   The output of `issues-roles` carries a
   schema number of its own, which is not this `schema` and changes by the
   rule of section 18.
+- **Revision 9:** the README lists the settings each release after 0.1 added:
+  the table or key, and the `requires` value a file that uses it sets. That
+  table is the list a consumer reads when it chooses a release, and the head
+  of `CHANGELOG.md` points to it; the bullet above keeps the reasons. An
+  entry of the CHANGELOG cannot hold the list: it shows a commit's subject
+  only (the correction below), and the entry of 0.4.0 names neither
+  `[issues.roles]` nor its `requires`. The branch that adds a setting adds
+  its row, and a test holds it to that: it fails on a key the parsers accept
+  that is neither one of 0.1 nor in the table.
 - A release that changes generated output (view layout, wording) is marked in
   CHANGELOG; consumers regenerate in the same commit that moves the pin.
   **Revision 5.3:** the mark is the commit's body, which release-please
@@ -2163,7 +2240,7 @@ apart (the first two below are both checklists kept current).
 | `acceptance_criteria` | the conditions under which the item may close | a heading | checklist | kept current |
 | `steps` | the plan toward closing the item: the moves the work makes, at a grain that spans sessions | a heading | checklist; nested items are the remaining plan of the item above them | kept current |
 | `decisions` (revision 8) | the decisions taken on the item, each under an id that stays | a heading | entries headed by an item-local id, each with named fields | kept current; a replaced entry stays and names the one that replaces it |
-| `parent` | the item this item is part of; the child declares it, and no item lists its children by hand | a frontmatter key | one item id of the same tracker | kept current |
+| `parent` | the item this item is part of; the child declares it, and no item lists its children by hand | a frontmatter key | one item id of the same tracker; a repository may declare a prefix written before it (revision 9) | kept current |
 
 `children` is not a key a repository declares; `issues-roles` generates it
 from the `parent` of every item (below). The keys are the same English
@@ -2226,6 +2303,10 @@ parent = { key = "parent" }
   syntax. The tools read the declared key whenever the role is declared, as
   a scalar (section 6), so `issues-view --check` reports a value the reader
   rejects. A key a view also names is read as that scalar.
+- `parent` also takes `prefix`, a string: the text the tracker writes before
+  the id (`parent = { key = "parent", prefix = "issue:" }` for `parent:
+  issue:20260101_example`). It is compared as written, and it is optional:
+  without it a value is a bare id, and nothing is guessed. (Revision 9.)
 - These are configuration errors (exit 2), as section 4 says of every
   table: an unknown role key; an entry without `heading` (a heading role) or
   without `key` (a key role); a heading role given `key`, or a key role
@@ -2242,7 +2323,8 @@ parent = { key = "parent" }
   empty, has whitespace at either end, or holds a full-width colon or an ASCII
   colon followed by a space or a tab, which no field's name can equal
   (Decision entries, below); one name given to both; and a
-  `level` of 6 for `decisions`.
+  `level` of 6 for `decisions`. From revision 9 also: `prefix` on a heading
+  role, and a `prefix` that is empty or has whitespace at either end.
 - No `[issues.roles]`, or an empty one, changes nothing. The table is part of
   `[issues]` and parsed by `issues-view`'s table spec, so every tool that
   loads the file validates it.
@@ -2373,18 +2455,23 @@ inside block quotes, which this reader does not read. The comparison runs
 over anonymised copies of the consumers' items, as the reader's conformance
 test does (Tests).
 
-**Children.** A `parent` value is one bare item id of the same tracker; an
-absent key, a null value and an empty string all mean no parent. The value
-resolves when an item read in the same run has that id and is not the item
-itself. A value that resolves to no item — an item of another repository, a
-typo, an item that is gone — is reported with the value as written and a
-reason, never dropped. An item's children are the items whose `parent`
-resolves to it, in every status, in id order. Only direct children are
-listed and no chain is walked, so a cycle is printed as written and harms
-nothing. An item that section 7 does not load — under `read = "tracked"` an
-untracked one, under `read = "worktree"` one whose problems are warnings
-because it is untracked — is absent from `items` and from every `children`,
-and section 7's warning names it.
+**Children.** A `parent` value names one item of the same tracker by its id; an
+absent key, a null value and an empty string all mean no parent. When the value
+begins with the declared `prefix`, the id is the rest of it, taken as written;
+otherwise it is the value (revision 9). The prefix is dropped once, and nothing
+else is tried. A bare id thus resolves under a declared prefix too, unless the
+id itself begins with that prefix: the tool reads the relation, and which form
+a tracker's items must take is for the tracker's own check. The value resolves
+when an item read in the same run has that id and is not the item itself. A
+value that resolves to no item — an item of another repository, a typo, an item
+that is gone — is reported with the value as written and a reason, never
+dropped. An item's children are the items whose `parent` resolves to it, in
+every status, in id order. Only direct children are listed and no chain is
+walked, so a cycle is printed as written and harms nothing. An item that
+section 7 does not load — under `read = "tracked"` an untracked one, under
+`read = "worktree"` one whose problems are warnings because it is untracked —
+is absent from `items` and from every `children`, and section 7's warning names
+it.
 
 **`issues-roles`.**
 
@@ -2449,7 +2536,7 @@ output:
             ]
           }
         ],
-        "parent": {"value": "20251201_umbrella", "resolved": true},
+        "parent": {"value": "20251201_umbrella", "id": "20251201_umbrella", "resolved": true},
         "steps": []
       },
       "children": [],
@@ -2476,8 +2563,12 @@ output:
   brackets), `text` and its own nested `tasks`. The section's own text is
   not printed (revision 7.1; Open questions). An empty list means that the role is declared and this
   item has no such section. A key role is `null` when the item has no
-  value, and otherwise `{"value": …, "resolved": …}`, with `"reason"` —
-  `"self"` or `"no-item"` — when it does not resolve.
+  value, and otherwise `{"value": …, "id": …, "resolved": …}`, with
+  `"reason"` — `"self"` or `"no-item"` — when it does not resolve. `value`
+  is the value as written, prefix included. `id` (revision 9) is the id read
+  from it, whether or not it resolves, as in `superseded_by` below; it is
+  null when what was read does not match `id_pattern`, as for an item of
+  another repository. A reader that looks the parent up uses `id`.
 - A section of `decisions` has `entries` in place of `tasks` (revision 8):
   the entries in order, each with `line`, `id`, `title` and `fields`, the
   last a list of `{"line": …, "name": …, "value": …}` in order. `decided` and
@@ -2529,7 +2620,8 @@ section appear in `undeclared` under the same number. A role key added
 later arrives with a release, and with `requires` in the configuration that
 declares it. A change of `schema` is a breaking change (`feat!:`, section
 12). The role `decisions` is such an addition: it reaches only a reader whose
-tracker declares it, and `schema` stays 1.
+tracker declares it, and `schema` stays 1. So is the `id` of a
+parent (revision 9).
 
 **What it does not do.** It does not read the content of a section beyond
 its task items or its decision entries, judge whether a criterion holds, a
@@ -2693,6 +2785,17 @@ For the clone tools (sections 13 to 17):
   not declared; two entries with one id; two sections; a section with no
   entry; `schema` still 1.
 
+- The parent's prefix (revision 9): one fixture per configuration error the
+  revision adds; with `prefix = "issue:"`, the values `issue:<id>` and `<id>`,
+  which resolve and are among the `children`; `issue:<id>` of the item itself
+  and of no item, which do not resolve and carry the `id`; and `issue:` alone,
+  `ISSUE:<id>`, `issue:issue:<id>`, `"issue: <id>"` and
+  `github.com/o/r issue:<id>`, which do not resolve and whose `id` is null; a
+  bare id that itself begins with the prefix (dropped, so `no-item`); without
+  `prefix`, `issue:<id>` (`no-item`, `id` null) and `<id>`; `value` as written
+  in each; `schema` still 1. The README's table of settings (section 12)
+  against the keys the parsers accept.
+
 ## Risks and mitigations
 
 | Risk | Likelihood | Impact | Mitigation |
@@ -2719,6 +2822,7 @@ For the clone tools (sections 13 to 17):
 | The body reader disagrees with GitHub's rendering (revision 7) | Medium | Medium | A strict subset with fenced code and comments skipped; the conformance test of section 18 against a reference parser over all consumers' items, with its differences listed and each traced to a rule |
 | The output contract must change after readers depend on it (revision 7) | Medium | Medium | Only the roles whose shape the trackers already share are published (three, and `decisions` from revision 8); additions keep `schema`; a change of meaning or shape raises it as a breaking change |
 | A field name declared wrongly, renamed in the entries or written with emphasis (`**superseded_by**`) leaves `superseded_by` null, and replaced decisions read as in force; so does an ASCII colon with no space after the name, which leaves no field at all (revision 8) | Low (no such field in the 144 entries measured) | Medium | The names in `fields` show what the entries hold, except in the last case; a consumer compares them with its declaration once, at adoption (rollout step 17); a check comes when a repository wants it gated (Open questions) |
+| A parent written in a form the declaration does not cover leaves its item out of the `children`, and no check fails (revision 9) | Medium | Medium | `issues-roles` reports the value and the reason; an older release stops on `prefix`; a consumer looks once, at adoption, for parents that do not resolve (rollout step 19); a check comes when a repository wants it gated (Open questions) |
 | The layout of an entry changes; it is days old (revision 8) | Medium | Low | Only the heading's form and the two declared fields carry meaning in the output; every other field is printed as written, under the tracker's own name |
 | A consumer's counts change when `issues-roles` replaces its copied reader (revision 7) | High where fenced code holds task lines | Low | The difference is the copied reader's miscount; the consumer compares the two outputs once, in the commit that removes the script |
 
@@ -2841,6 +2945,18 @@ Decisions (revision 8):
     without `[issues.roles]` of step 15 does not show its decisions. This
     repository declares its own `## Decisions` when its pin reaches 0.5.0.
 
+The parent's prefix (revision 9):
+
+18. Implement `prefix` in the declaration of `parent` and `id` in the output,
+    with the tests above, on one feature branch whose commit is
+    `feat(issues-roles):`; release-please releases 0.6.0. The same branch
+    brings the README's table of settings by release (section 12), with the
+    rows of the releases before, its test and the line at the head of
+    `CHANGELOG.md`, and the README's text on `parent`.
+19. A consumer that writes a prefix declares it and sets `requires = "0.6"` in
+    the commit that moves its pin, and looks once at the parents reported as
+    not resolved.
+
 ## Open questions
 
 - Whether `verify` should also accept a list of intentional local
@@ -2920,7 +3036,10 @@ Decisions (revision 8):
     name comes from its remote, or from a declared name with the remote as a
     fallback — which would settle a repository with no remote or several,
     and a renamed one by an alias — is decided then. The two notions share
-    one URL parser and keep two named comparisons.
+    one URL parser and keep two named comparisons. The trackers that asked
+    for the prefix of revision 9 have a form for such a parent (the
+    repository, a space, then the prefixed id). No item uses it yet, and
+    one that did would be reported as `no-item`.
 - A section's text, verbatim, in the output of `issues-roles` (section 18;
   deferred by revision 7.1): when a reader asks for what lies in a role's
   section beyond its task items — a struck-through step, a note under the
@@ -2936,12 +3055,27 @@ Decisions (revision 8):
   and a check on entries — a missing date, an id used twice, a replacement
   that does not resolve — which would be a gate, like the check on declared
   sections above, and needs the same cut-off for older items.
+- What revision 9 leaves out of `parent` (section 18), each until a
+  repository asks: several prefixes in one tracker, and a check that every
+  `parent` resolves, which `issues-view --check` could run as a gate.
 - Whether `resolve --format json` should carry a schema number as the
   output of `issues-roles` does (section 18). Its fields have not changed
   since revision 6; a number would let a reader tell a later change apart.
 
 ## Revision history
 
+- 2026-12-24, revision 9: the prefix of a `parent` value, designed for 0.6.0
+  at the request of an item filed from outside the tool's own work (issue
+  `20261224_parent-with-issue-prefix`), not implemented. The background of
+  the prefix; alternatives W to Y; section 18 (`prefix` in the declaration,
+  the id read from a value, `id` in the output); section 12 (the README lists
+  the settings by release, for issue `20261224_consumer-version-choice`);
+  Non-goals, the chosen approach, section 4, tests, risks, rollout steps 18
+  and 19 and the open questions follow. An independent review before commit
+  made `id` present whether or not the parent resolves, as in
+  `superseded_by`, and added the test of the README's table. Declaring the
+  prefix rather than fixing it in the tool, printing the `id`, and the
+  README as the list of settings were decided with the maintainer.
 - 2026-12-23, revision 8: the role `decisions`, designed for 0.5.0 at the
   request of an item filed from outside the tool's own work (issue
   `20261223_decisions-role`), not implemented. The background of decisions
