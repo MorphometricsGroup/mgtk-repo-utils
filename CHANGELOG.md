@@ -10,6 +10,22 @@ predecessor is repo-kit (`MorphometricsGroup/repo-kit`,
 0.1.0 to 0.3.0); its history stays there, and moving a consumer from it is
 [docs/migrations/from-repo-kit.md](docs/migrations/from-repo-kit.md).
 
+## [0.6.0](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* **issues-roles:** resolve a parent written with a declared prefix ([4049a5f](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/4049a5f19fb4aa4b80c4fc7453df1affc94ca69f))
+
+
+### Documentation
+
+* **design:** record that the role decisions is released in 0.5.0 ([7843a67](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/7843a67d8b1985cb1028c8fbc56262bca66ac5b3))
+* **design:** revision 9 — declare the prefix of a parent value ([d8cdd3a](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/d8cdd3ac1d64b06daa470edfe642ab8eb9610e48))
+* list the settings each release added and how to choose one ([3439eb8](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/3439eb8bf07cf954aa3f55d3cb97dcacae2b44be))
+* show how a tracker declares its roles ([51ee516](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/51ee516e4e89ca9a039510b7ece17b57551d53ab))
+* state how a parent is read and where role names are declared ([6bca7b5](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/6bca7b57ef69fd26edd0a5f2859a0a1eccb3098c))
+
 ## [0.5.0](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 
