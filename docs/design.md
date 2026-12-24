@@ -1,13 +1,13 @@
 # mgtk-repo-utils — design
 
-Status: revision 9 (2026-12-24), current for mgtk-repo-utils from 0.1.1; the
+Status: revision 9.1 (2026-12-24), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
 released in 0.2.0, the warning of section 7 for an untracked item
 (revision 6.2) in 0.3.0, the role declarations and the `issues-roles`
 command of section 18 (revisions 7 and 7.1) in 0.4.0, the role `decisions`
 of section 18 (revision 8) in 0.5.0, and the prefix of a `parent` value of
 section 18 (revision 9) in 0.6.0. Revision 6.3 changes the release process
-only, and revision 7.2 corrects section 12.
+only, revision 7.2 corrects section 12, and revision 9.1 corrects section 10.
 mgtk-repo-utils is the successor of **repo-kit**
 (`MorphometricsGroup/repo-kit`, releases 0.1.0 to 0.3.0, which shipped as a
 copy committed into each consumer); this document continues repo-kit's design
@@ -1505,6 +1505,21 @@ Warning:
 - A `rev` whose line carries no `# frozen: <tag>` comment. Allowed, but the
   release is then not readable from the file; `prek update --freeze` writes
   the comment.
+  **Correction (2026-12-24, revision 9.1).**
+  - *Claimed:* that `prek update --freeze` writes the comment. The message of
+    this warning and the one of a `rev` that is not a commit named that
+    command as the remedy.
+  - *Contradicted by:* runs with prek 0.6.2. On a full commit without the
+    comment it writes nothing when the commit is the newest release, and
+    moves the pin to the newest release when it is not. On a tag it pins the
+    newest release, not the one of the tag, and in each case it moves the
+    other hook repositories of the file too.
+  - *Now holds:* the messages name a remedy that keeps the release the
+    repository chose and leaves other hooks alone: for a `rev` that is not a
+    commit, `prek update --freeze --repo <URL> --include-tag <tag>`; for a
+    missing comment, the tag that `git ls-remote --tags <URL>` lists for the
+    commit. `pre-commit autoupdate` has no option that chooses a release, so
+    a repository that uses it runs the first command through `uvx`.
 
 `pin` does not compare the pinned commit with the release that is running:
 from a hook the two are equal by construction, and from a machine's
@@ -2802,7 +2817,7 @@ For the clone tools (sections 13 to 17):
 | Configuration grows into a language to cover one consumer | Medium | Medium | Keep configuration to values; a structural difference goes back to the consumer as its own code, stamped and recorded as diverged |
 | The strict reader disagrees with YAML on some input | Medium | High | Reject every ambiguous form; conformance test against PyYAML over all current trackers and adopters; rejection is the only allowed difference |
 | Rejections surface on adoption | High (24 lines in one repository, 1 in the adopters, 1 already invalid) | Low | These values are truncated or unreadable today; the first `--check` lists them and quoting fixes them |
-| A consumer pins a tag or a branch, or nothing (revision 5) | Medium | Medium | `pin` fails inside `check` and the `mgtk-repo-utils-check` hook; `prek update --freeze` is the documented update path |
+| A consumer pins a tag or a branch, or nothing (revision 5) | Medium | Medium | `pin` fails inside `check` and the `mgtk-repo-utils-check` hook; `prek update --freeze --repo <URL>` is the documented update path |
 | This repository becomes unreachable — deleted, moved, access revoked (revision 5) | Low | Medium | A fetched release keeps running from the hook runner's cache and `uv`'s (measured); a consumer that needs more declares a mirror in its own records and names it in `repo:`; nothing in the pin or the hook ids depends on the URL |
 | A fresh machine or CI runner cannot fetch the repository (revision 5) | Low since the repository is public (revision 5.2) | Medium | Over `https` nothing is needed; with an SSH URL, a key in the environment as for any dependency; `GIT_TERMINAL_PROMPT=0` and BatchMode so that it fails fast, and the failure names the fetch, not a tool |
 | Two pins drift — a hook `rev` and a recipe's `uvx` ref (revision 5) | Medium | Low | Recipes write no ref: they call the machine's installation or derive the ref from the hook configuration; `requires` stops an old installation |
@@ -3063,6 +3078,10 @@ The parent's prefix (revision 9):
 
 ## Revision history
 
+- 2026-12-24, revision 9.1: section 10 — a dated correction: `prek update
+  --freeze` does not write a missing `# frozen:` comment, and without
+  `--repo` and `--include-tag` it moves more than the pin at hand. The
+  messages of `pin` name commands that keep the chosen release.
 - 2026-12-24, revision 9: the prefix of a `parent` value, designed for 0.6.0
   at the request of an item filed from outside the tool's own work (issue
   `20261224_parent-with-issue-prefix`), not implemented. The background of
