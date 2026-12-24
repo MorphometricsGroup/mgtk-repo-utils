@@ -43,7 +43,7 @@ class RoleConfig:
     """A declared role (design section 18): a heading role has `headings`, a key role a `key`.
 
     `decided` and `superseded_by` are the names a tracker gives those fields of a decision, empty
-    when it declares none.
+    when it declares none. `value_prefix` is what it writes before the id in the value of `key`.
     """
 
     name: str
@@ -51,6 +51,7 @@ class RoleConfig:
     prefix: bool = False  # `match = "prefix"`
     level: int = 2
     key: str = ""
+    value_prefix: str = ""
     decided: str = ""
     superseded_by: str = ""
 
@@ -144,7 +145,7 @@ def _parse_roles(table: Table, lang: str) -> tuple[RoleConfig, ...]:
                     choices=", ".join(HEADING_ROLES + KEY_ROLES),
                 )
             )
-        entry = Table(raw, dotted, lang, ("heading", "match", "level", "key", "fields"))
+        entry = Table(raw, dotted, lang, ("heading", "match", "level", "key", "fields", "prefix"))
         if name in KEY_ROLES:
             roles.append(_parse_key_role(name, entry, lang))
         else:
@@ -166,11 +167,16 @@ def _parse_key_role(name: str, entry: Table, lang: str) -> RoleConfig:
         raise ConfigError(
             message(lang, "cfg-role-key", name=entry.dotted("key"), value=repr(key))
         )
-    return RoleConfig(name=name, key=key)
+    prefix = entry.string("prefix", "")
+    if entry.has("prefix") and (not prefix or prefix != prefix.strip()):
+        raise ConfigError(
+            message(lang, "cfg-role-prefix", name=entry.dotted("prefix"), value=repr(prefix))
+        )
+    return RoleConfig(name=name, key=key, value_prefix=prefix)
 
 
 def _parse_heading_role(name: str, entry: Table, lang: str) -> RoleConfig:
-    for given in ("key",) if name == "decisions" else ("key", "fields"):
+    for given in ("key", "prefix") if name == "decisions" else ("key", "prefix", "fields"):
         if entry.has(given):
             raise ConfigError(
                 message(

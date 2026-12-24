@@ -60,15 +60,22 @@ The changelog is generated from commit subjects, so the second need touches how 
 - rejected: naming the settings in the commit's subject (too short, and it does not reach the releases already out).
 - design: `docs/design.md`, revision 9 (section 12)
 
+### D2. Show in the README, beside the pin, how to look for a release, try one, pin the one chosen or stay
+
+- decided: 2026-12-24 (user)
+- reason: The README is what a consumer has at hand whether or not a template made it, and the pin is explained there. The steps come with 0.6.0, together with the table of D1, since both serve a consumer that is choosing a release. They name existing commands of the hook runner and of uv, so the tool gains no command, and detecting a newer release stays outside the design.
+
 ## Acceptance criteria
 
-- [ ] Decide whether to document the steps to look, try, choose or stay, and where
+- [x] Decide whether to document the steps to look, try, choose or stay, and where
 - [x] Decide where a release names the settings it adds, and record how in `docs/design.md` if the release procedure changes
 
 ## Progress
 
 - 2026-12-24: where a release names the settings it adds was decided with the design of issue 20261224_parent-with-issue-prefix, which adds one; the table comes with its implementation (design rollout step 18). Documenting the steps to look, try, choose or stay is still open.
   - decision D1 (List the settings each release adds in a table in the README, with the `requires` value each needs, and hold the table to the parsers with a test): added
+- 2026-12-24: the README has both, on the feature branch for 0.6.0: "Choosing a release" under the pin, and "Settings by release" under the configuration, with the rows for 0.2, 0.4, 0.5 and 0.6 taken from the keys the parsers of each release accept (0.3 added none). The commands were run as the README gives them, with prek 0.6.2, on a scratch repository pinned to an older release. `prek update` without `--repo` moves the other hooks of the file as well, so the commands name the repository. A test fails when a setting is missing from the table; the head of `CHANGELOG.md` points to it.
+  - decision D2 (Show in the README, beside the pin, how to look for a release, try one, pin the one chosen or stay): added
 
 ## References
 

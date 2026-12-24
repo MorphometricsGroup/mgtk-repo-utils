@@ -264,7 +264,10 @@ def test_a_declared_level_three_heading_ends_an_undeclared_section(tmp_path):
 # --- parent and children ----------------------------------------------------------------------
 
 
-def family(tmp_path, **parents: str) -> Repo:
+PREFIXED = CONFIG.replace('{ key = "parent" }', '{ key = "parent", prefix = "issue:" }')
+
+
+def family(tmp_path, config: str = CONFIG, **parents: str) -> Repo:
     return tracker(
         tmp_path,
         {
@@ -272,6 +275,7 @@ def family(tmp_path, **parents: str) -> Repo:
             "20260102_b": item("20260102_b", status="closed", **parents.get("b", {})),
             "20260103_c": item("20260103_c", status="deferred", **parents.get("c", {})),
         },
+        config,
     )
 
 
@@ -287,13 +291,18 @@ def test_a_parent_that_resolves_lists_the_child_in_id_order_across_statuses(tmp_
     )
     entries = by_id(repo)
     assert entries["20260101_a"]["children"] == ["20260102_b", "20260103_c"]
-    assert entries["20260102_b"]["roles"]["parent"] == {"value": "20260101_a", "resolved": True}
+    assert entries["20260102_b"]["roles"]["parent"] == {
+        "value": "20260101_a",
+        "id": "20260101_a",
+        "resolved": True,
+    }
 
 
 def test_a_parent_naming_the_item_itself_does_not_resolve(tmp_path):
     entries = by_id(family(tmp_path, a={"parent": "20260101_a"}))
     assert entries["20260101_a"]["roles"]["parent"] == {
         "value": "20260101_a",
+        "id": "20260101_a",
         "resolved": False,
         "reason": "self",
     }
@@ -304,9 +313,83 @@ def test_a_parent_naming_no_item_is_reported_as_written(tmp_path):
     entries = by_id(family(tmp_path, a={"parent": "20250101_gone"}))
     assert entries["20260101_a"]["roles"]["parent"] == {
         "value": "20250101_gone",
+        "id": "20250101_gone",
         "resolved": False,
         "reason": "no-item",
     }
+
+
+def test_a_prefixed_and_a_bare_parent_both_resolve_under_a_declared_prefix(tmp_path):
+    repo = family(
+        tmp_path, PREFIXED, b={"parent": "issue:20260101_a"}, c={"parent": "20260101_a"}
+    )
+    data = roles_of(repo)
+    assert data["schema"] == 1
+    entries = {entry["id"]: entry for entry in data["items"]}
+    assert entries["20260101_a"]["children"] == ["20260102_b", "20260103_c"]
+    assert [entries[i]["roles"]["parent"] for i in ("20260102_b", "20260103_c")] == [
+        {"value": "issue:20260101_a", "id": "20260101_a", "resolved": True},
+        {"value": "20260101_a", "id": "20260101_a", "resolved": True},
+    ]
+    assert repo.run("issues-view", "--check").code == 0
+
+
+@pytest.mark.parametrize(
+    ("written", "value", "ident", "reason"),
+    [
+        ("issue:20260102_b", "issue:20260102_b", "20260102_b", "self"),
+        ("issue:20250101_gone", "issue:20250101_gone", "20250101_gone", "no-item"),
+        ('"issue:"', "issue:", None, "no-item"),
+        ("ISSUE:20260101_a", "ISSUE:20260101_a", None, "no-item"),
+        ("issue:issue:20260101_a", "issue:issue:20260101_a", None, "no-item"),
+        ('"issue: 20260101_a"', "issue: 20260101_a", None, "no-item"),
+        ("github.com/o/r issue:20260101_a", "github.com/o/r issue:20260101_a", None, "no-item"),
+    ],
+)
+def test_a_parent_that_does_not_resolve_under_a_declared_prefix(
+    tmp_path, written, value, ident, reason
+):
+    entries = by_id(family(tmp_path, PREFIXED, b={"parent": written}))
+    assert entries["20260102_b"]["roles"]["parent"] == {
+        "value": value,
+        "id": ident,
+        "resolved": False,
+        "reason": reason,
+    }
+    assert entries["20260101_a"]["children"] == []
+
+
+def test_a_prefix_that_is_not_declared_is_not_read(tmp_path):
+    entries = by_id(family(tmp_path, b={"parent": "issue:20260101_a"}))
+    assert entries["20260102_b"]["roles"]["parent"] == {
+        "value": "issue:20260101_a",
+        "id": None,
+        "resolved": False,
+        "reason": "no-item",
+    }
+    assert entries["20260101_a"]["children"] == []
+
+
+def test_the_prefix_is_dropped_from_an_id_that_begins_with_it_and_nothing_else_is_tried(tmp_path):
+    config = PREFIXED.replace("[issues]\n", '[issues]\nid_pattern = "[a-z-]+"\n', 1)
+    config = config.replace('prefix = "issue:"', 'prefix = "issue-"')
+    repo = tracker(
+        tmp_path,
+        {
+            "issue-a": item("issue-a"),
+            "b": item("b", parent="issue-a"),
+            "c": item("c", parent="issue-b"),
+        },
+        config,
+    )
+    entries = by_id(repo)
+    assert entries["b"]["roles"]["parent"] == {
+        "value": "issue-a",
+        "id": "a",
+        "resolved": False,
+        "reason": "no-item",
+    }
+    assert entries["c"]["roles"]["parent"] == {"value": "issue-b", "id": "b", "resolved": True}
 
 
 def test_an_empty_null_or_absent_parent_means_no_parent(tmp_path):

@@ -6,7 +6,7 @@ released in 0.2.0, the warning of section 7 for an untracked item
 (revision 6.2) in 0.3.0, the role declarations and the `issues-roles`
 command of section 18 (revisions 7 and 7.1) in 0.4.0, and the role
 `decisions` of section 18 (revision 8) in 0.5.0. The prefix of a `parent`
-value (section 18, revision 9) is designed for 0.6.0 and not implemented.
+value (section 18, revision 9) is implemented for 0.6.0.
 Revision 6.3 changes the release process only, and revision 7.2 corrects
 section 12.
 mgtk-repo-utils is the successor of **repo-kit**

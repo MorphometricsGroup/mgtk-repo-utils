@@ -70,7 +70,7 @@ Not asked: a parent in another repository. Its trigger in Open questions, the fi
 ## Acceptance criteria
 
 - [x] Decide whether the tool resolves `issue:<id>`, and record the decision here and in `docs/design.md`, section 18
-- [ ] If taken: a parent in that form resolves and is listed among the children, a bare id still does, and tests hold both
+- [x] If taken: a parent in that form resolves and is listed among the children, a bare id still does, and tests hold both
 - [ ] If taken: released
 
 ## Progress
@@ -79,6 +79,7 @@ Not asked: a parent in another repository. Its trigger in Open questions, the fi
 - 2026-12-24: `docs/design.md` revision 9 written: the background, alternatives W to Y, `prefix` in the declaration of `parent` and `id` in the output (section 18). The rules were tried in a throwaway copy of the tool on a tracker with 10 values of `parent`, with the prefix declared and without it, and gave what the design says. An independent review was applied. The implementation, for 0.6.0, is design rollout step 18.
   - decision D1 (Let a repository declare the prefix it writes before the id of a `parent`, and read a bare id under that declaration too): added
   - decision D2 (Print the id read from a `parent` value in a field of its own, `id`, beside the value as written): added
+- 2026-12-24: implemented on a feature branch, for 0.6.0 (design rollout step 18): `prefix` in the declaration of `parent`, `id` in the output, and the tests the design lists. Checked on 38 trackers: without `parent` declared, the output of every one is the same as that of 0.5.0; with a prefixed `parent` declared, their 1218 items are read without an error, and none writes a parent yet. An independent review found nothing that had to change in the code.
 
 ## References
 

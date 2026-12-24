@@ -167,6 +167,13 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "キー（id，title，status，created，closed，blocked_by，priority，type）以外でなければ"
         "ならない．{value} は不正．別のキーにする",
     ),
+    "cfg-role-prefix": (
+        "`{name}` must be the text that items write before the id, got {value}. It cannot be "
+        "empty or have whitespace at either end. Fix the value, or remove the key if items write "
+        "the id alone.",
+        "`{name}` は，item が id の前に書く文字列でなければならない．{value} は不正．"
+        "空にはできず，前後に空白は含められない．値を直すか，id だけを書くならキーを取り除く",
+    ),
     "cfg-role-field": (
         "`{name}` must be the name of a field as the entries write it, got {value}. It cannot be "
         "empty, have whitespace at either end, or hold a full-width colon or an ASCII colon "

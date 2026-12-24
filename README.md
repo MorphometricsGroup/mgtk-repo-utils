@@ -37,7 +37,7 @@ This repository is a pre-commit hook repository. In `.pre-commit-config.yaml`
 ```yaml
 repos:
   - repo: <this repository's git URL>
-    rev: <full commit>  # frozen: v0.1.0
+    rev: <full commit>  # frozen: <tag>
     hooks:
       - id: mgtk-repo-utils-issues-view
         args: [--write]
@@ -54,12 +54,38 @@ else. Hook ids: `mgtk-repo-utils-issues-view`, `mgtk-repo-utils-freeze-lint`,
 
 Running the pinned release by hand: `prek run mgtk-repo-utils-check --all-files`.
 
+### Choosing a release
+
+Each repository chooses the release it runs. It need not be the newest, and
+nothing here announces a new one: look when the pinned release lacks something
+you want, or when you review the repository's tools. `URL` is the `repo:` value
+of the hook configuration, as written there.
+
+```sh
+URL=https://github.com/MorphometricsGroup/mgtk-repo-utils
+
+# Look: name a newer release, if there is one. Nothing is written.
+prek update --dry-run --freeze --repo "$URL"
+
+# Try a release on this repository. The pin does not move.
+uvx --from "git+$URL@v0.5.0" mgtk-repo-utils check
+
+# Pin the release you chose, here one that is not the newest.
+prek update --freeze --repo "$URL" --include-tag v0.4.0
+```
+
+[CHANGELOG.md](CHANGELOG.md) says what changed in each release, and
+[Settings by release](#settings-by-release) which settings each one added.
+Staying on the pinned release is a choice too: it keeps running, and it gets no
+fixes. `pre-commit autoupdate` cannot look without writing; `uvx prek …` runs
+the commands above on the same file.
+
 ## Using it from a shell (the command)
 
 The same distribution installs on a machine with uv:
 
 ```sh
-uv tool install "git+https://github.com/MorphometricsGroup/mgtk-repo-utils@v0.1.0"
+uv tool install "git+https://github.com/MorphometricsGroup/mgtk-repo-utils@<tag>"
 mgtk-repo-utils check
 mgtk-repo-utils clone <id>
 mgtk-repo-utils tools        # what this installation provides
@@ -80,6 +106,20 @@ tool that is not installed is an unknown table; `mgtk-repo-utils tools` lists
 what is installed. The keys are specified in [docs/design.md](docs/design.md)
 (section 4, 13 for `[clone]`, and 18 for `[issues.roles]`).
 
+### Settings by release
+
+The settings added after 0.1, under the names the tool's messages print. A file
+that uses one sets `requires` to at least the value beside it, in the commit
+that moves the pin: an older release stops on a setting it does not know. 0.3
+added none.
+
+| `requires` | Settings | What for |
+|---|---|---|
+| `"0.2"` | `clone.sources[].name`, `clone.sources[].defaults`, `clone.sources[].sets`, `clone.sources[].root.by`, `clone.sources[].root.map` | name a source, choose an entry's root by one of its keys, and clone a named set of entries |
+| `"0.4"` | `issues.roles` with `issues.roles.acceptance_criteria`, `issues.roles.steps` and `issues.roles.parent`; `issues.roles.<role>.heading`, `issues.roles.<role>.match`, `issues.roles.<role>.level`, `issues.roles.<role>.key` | declare which heading or key holds a part of an item, for `issues-roles` |
+| `"0.5"` | `issues.roles.decisions`, `issues.roles.decisions.fields`, `issues.roles.decisions.fields.decided`, `issues.roles.decisions.fields.superseded_by` | read the decisions of an item |
+| `"0.6"` | `issues.roles.parent.prefix` | read a parent written with text before its id, such as `issue:<id>` |
+
 ### Declaring the roles of a tracker
 
 `issues-roles` gives a part of an item a role only where the repository
@@ -96,18 +136,20 @@ decisions = { heading = "Decisions", fields = { decided = "decided", superseded_
 parent = { key = "parent" }
 ```
 
-`parent` is read as one bare item id of the same tracker. Any other value, a
-prefixed one such as `issue:<id>` included, is reported as unresolved, and the
-child is not listed under its parent.
+`parent` names one item of the same tracker by its id. A tracker that writes
+something before the id declares that too, with `requires = "0.6"`:
+`parent = { key = "parent", prefix = "issue:" }` reads
+`issue:20260101_example`, and still reads a bare id. Any other value is
+reported as unresolved, and the child is not listed under its parent.
 
 To see what a tracker could declare, run the newest release on it before
 moving the pin: `uvx --from "git+https://…@<tag>" mgtk-repo-utils issues-roles`
 gives under `undeclared` the line of each heading that holds a checklist or
 dated entries. It does not point out decisions: declare `decisions` once an
 item has entries headed `D1. <sentence>` one level below a heading. Move the
-pin in the commit that adds the table, since an older release rejects it, and
-start a new repository from the newest release rather than from the pin of
-another one.
+pin in the commit that adds the table, since an older release rejects it. For
+a new repository, look at the releases ([Choosing a
+release](#choosing-a-release)) rather than copy the pin of another one.
 
 ## Predecessor
 
