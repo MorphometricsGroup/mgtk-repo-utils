@@ -20,7 +20,8 @@ For a repository that holds a copy of repo-kit 0.3.x (`vendor/repo-kit/` or
 
    `repo-kit-issues-view` becomes `mgtk-repo-utils-issues-view`; `repo-kit-verify`
    has no successor (`mgtk-repo-utils-check` covers every configured tool and the
-   pin). `prek update --freeze` writes the commit and the comment.
+   pin). `prek update --freeze --repo <its URL>` writes the commit and the
+   comment, and leaves the other hooks of the file where they are.
 4. Recipes that ran `python3 -B vendor/repo-kit <tool>` run `mgtk-repo-utils
    <tool>` from the machine's installation
    (`uv tool install "git+https://github.com/MorphometricsGroup/mgtk-repo-utils@<tag>"`),
