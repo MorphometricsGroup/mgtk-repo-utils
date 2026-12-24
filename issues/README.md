@@ -54,12 +54,5 @@ hook regenerates it when a status changes (`prek install` once per clone;
 `pre-commit install` also works); CI verifies that it matches.
 
 <!-- BEGIN GENERATED: issues-active -->
-active 2 (in_progress 0, blocked 0, open 2) / deferred 0 / done 5 (closed 5, wont_fix 0)
-
-### open
-
-| issue | title | priority | created |
-|---|---|---|---|
-| [`20261224_consumer-version-choice`](items/20261224_consumer-version-choice.md) | Docs: show a consumer how to look at, try and choose a release, and name new settings in the changelog | medium | 2026-12-24 |
-| [`20261224_parent-with-issue-prefix`](items/20261224_parent-with-issue-prefix.md) | Issues: resolve a parent written as `issue:<id>`, the form three trackers declare | medium | 2026-12-24 |
+active 0 (in_progress 0, blocked 0, open 0) / deferred 0 / done 7 (closed 7, wont_fix 0)
 <!-- END GENERATED: issues-active -->

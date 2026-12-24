@@ -4,11 +4,10 @@ Status: revision 9 (2026-12-24), current for mgtk-repo-utils from 0.1.1; the
 routing, selection sets and read-only queries of sections 13 to 16 are
 released in 0.2.0, the warning of section 7 for an untracked item
 (revision 6.2) in 0.3.0, the role declarations and the `issues-roles`
-command of section 18 (revisions 7 and 7.1) in 0.4.0, and the role
-`decisions` of section 18 (revision 8) in 0.5.0. The prefix of a `parent`
-value (section 18, revision 9) is implemented for 0.6.0.
-Revision 6.3 changes the release process only, and revision 7.2 corrects
-section 12.
+command of section 18 (revisions 7 and 7.1) in 0.4.0, the role `decisions`
+of section 18 (revision 8) in 0.5.0, and the prefix of a `parent` value of
+section 18 (revision 9) in 0.6.0. Revision 6.3 changes the release process
+only, and revision 7.2 corrects section 12.
 mgtk-repo-utils is the successor of **repo-kit**
 (`MorphometricsGroup/repo-kit`, releases 0.1.0 to 0.3.0, which shipped as a
 copy committed into each consumer); this document continues repo-kit's design
