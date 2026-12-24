@@ -162,29 +162,34 @@ def read_item(item: Item, roles: tuple[RoleConfig, ...]) -> dict[str, object]:
 
 def build(cfg: IssuesConfig, items: list[Item], selected: list[str]) -> dict[str, object]:
     """The JSON object `issues-roles` prints for the items read, selecting `selected` ids."""
-    parent_key = next((r.key for r in cfg.roles if r.key), None)
+    parent = next((r for r in cfg.roles if r.key), None)
     by_id = {item.id: item for item in items}
     parents: dict[str, dict[str, object] | None] = {}
     children: dict[str, list[str]] = {item.id: [] for item in items}
-    if parent_key is not None:
+    if parent is not None:
         for item in sorted(items, key=lambda i: i.id):
-            value = item.values.get(parent_key)
+            value = item.values.get(parent.key)
             if not isinstance(value, str) or not value:
                 parents[item.id] = None
-            elif value == item.id:
-                parents[item.id] = {"value": value, "resolved": False, "reason": "self"}
-            elif value not in by_id:
-                parents[item.id] = {"value": value, "resolved": False, "reason": "no-item"}
+                continue
+            named = value.removeprefix(parent.value_prefix)
+            found: dict[str, object] = {
+                "value": value,
+                "id": named if cfg.id_regex.fullmatch(named) else None,
+                "resolved": named in by_id and named != item.id,
+            }
+            if found["resolved"]:
+                children[named].append(item.id)
             else:
-                parents[item.id] = {"value": value, "resolved": True}
-                children[value].append(item.id)
+                found["reason"] = "self" if named == item.id else "no-item"
+            parents[item.id] = found
     printed: list[dict[str, object]] = []
     for ident in selected:
         item = by_id[ident]
         read = read_item(item, cfg.roles)
         roles = read["roles"]
         assert isinstance(roles, dict)
-        if parent_key is not None:
+        if parent is not None:
             roles["parent"] = parents[ident]
         entry: dict[str, object] = {
             "id": item.id,
@@ -193,7 +198,7 @@ def build(cfg: IssuesConfig, items: list[Item], selected: list[str]) -> dict[str
             "status": item.status,
             "roles": dict(sorted(roles.items())),
         }
-        if parent_key is not None:
+        if parent is not None:
             entry["children"] = children[ident]
         entry["undeclared"] = read["undeclared"]
         printed.append(entry)

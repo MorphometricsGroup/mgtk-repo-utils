@@ -596,7 +596,12 @@ def test_a_heading_role_takes_a_list_a_match_and_a_level(tmp_path):
 
 def test_a_key_role_names_a_frontmatter_key(tmp_path):
     (role,) = roles(tmp_path, 'parent = { key = "up" }\n')
-    assert (role.name, role.key) == ("parent", "up")
+    assert (role.name, role.key, role.value_prefix) == ("parent", "up", "")
+
+
+def test_a_key_role_takes_the_prefix_of_its_value(tmp_path):
+    (role,) = roles(tmp_path, 'parent = { key = "parent", prefix = "issue:" }\n')
+    assert (role.key, role.value_prefix) == ("parent", "issue:")
 
 
 @pytest.mark.parametrize(
@@ -647,6 +652,19 @@ def test_a_key_role_names_a_frontmatter_key(tmp_path):
         (
             'decisions = { heading = "D", fields = { decided = "x", superseded_by = "x" } }\n',
             "both",
+        ),
+        # the prefix of a parent (revision 9)
+        ('parent = { prefix = "issue:" }\n', "issues.roles.parent.key` is required"),
+        ('parent = { key = "k", prefix = "" }\n', "before the id"),
+        ('parent = { key = "k", prefix = " issue:" }\n', "before the id"),
+        ('parent = { key = "k", prefix = "issue: " }\n', "before the id"),
+        ('parent = { key = "k", prefix = "issue:\u3000" }\n', "before the id"),
+        ('parent = { key = "k", prefix = 3 }\n', "must be a string"),
+        ('parent = { key = "k", prefix = ["issue:"] }\n', "must be a string"),
+        ('steps = { heading = "S", prefix = "x" }\n', "issues.roles.steps.prefix` does not belong"),
+        (
+            'decisions = { heading = "D", prefix = "x" }\n',
+            "issues.roles.decisions.prefix` does not belong",
         ),
     ],
 )
@@ -725,6 +743,14 @@ def test_the_messages_on_the_fields_of_decisions_exist_in_japanese(tmp_path, fie
         f'decisions = {{ heading = "D", fields = {{ {fields} }} }}\n'
     )
     assert expected in fail(tmp_path, text)
+
+
+def test_the_message_on_the_prefix_of_a_parent_exists_in_japanese(tmp_path):
+    text = (
+        "schema = 1\nlang = 'ja'\n[issues]\n[issues.roles]\n"
+        "parent = { key = 'parent', prefix = '' }\n"
+    )
+    assert "id の前" in fail(tmp_path, text)
 
 
 def test_the_role_messages_exist_in_japanese(tmp_path):
