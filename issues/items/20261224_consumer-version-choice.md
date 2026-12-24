@@ -51,10 +51,24 @@ Not asked: a command that detects newer releases. The design leaves that to `pre
 
 The changelog is generated from commit subjects, so the second need touches how a commit that adds a setting is worded, or where else the names are kept.
 
+## Decisions
+
+### D1. List the settings each release adds in a table in the README, with the `requires` value each needs, and hold the table to the parsers with a test
+
+- decided: 2026-12-24 (user)
+- reason: A consumer reads the README without running anything, and one table also covers the releases already out. An entry of `CHANGELOG.md` shows a commit's subject only, at most 72 characters, which cannot hold the names and the `requires` value of what a release adds; the head of the file points to the table instead. A test finds a setting that has no row, since a rule about what a commit says has gone unkept before.
+- rejected: naming the settings in the commit's subject (too short, and it does not reach the releases already out).
+- design: `docs/design.md`, revision 9 (section 12)
+
 ## Acceptance criteria
 
 - [ ] Decide whether to document the steps to look, try, choose or stay, and where
-- [ ] Decide where a release names the settings it adds, and record how in `docs/design.md` if the release procedure changes
+- [x] Decide where a release names the settings it adds, and record how in `docs/design.md` if the release procedure changes
+
+## Progress
+
+- 2026-12-24: where a release names the settings it adds was decided with the design of issue 20261224_parent-with-issue-prefix, which adds one; the table comes with its implementation (design rollout step 18). Documenting the steps to look, try, choose or stay is still open.
+  - decision D1 (List the settings each release adds in a table in the README, with the `requires` value each needs, and hold the table to the parsers with a test): added
 
 ## References
 

@@ -51,11 +51,34 @@ Points for the design to settle: whether the prefix is read everywhere or declar
 
 Not asked: a parent in another repository. Its trigger in Open questions, the first value that names an item elsewhere, has not occurred.
 
+## Decisions
+
+### D1. Let a repository declare the prefix it writes before the id of a `parent`, and read a bare id under that declaration too
+
+- decided: 2026-12-24 (user)
+- reason: The design leaves a reference syntax to the repository that holds it, as it leaves the names of headings and fields, so the prefix is a value in `[issues.roles]` and not a word the tool knows. A release that does not know the key stops on it, where one that did not know a built-in prefix would report every parent as missing and pass `issues-view --check`. A bare id resolves as well, as the request asks: the tool reads the relation, and which form a tracker's items must take is for its own check.
+- rejected: declining, so that the trackers write bare ids (three conventions and a check that a template ships would change to fit one reader); `issue:` read in every tracker (the tool would fix a word of some trackers' syntax, and an older release would fail without an error); the id found at the end of the value (a parent in another repository would resolve to an item of this one); a pattern or a template for the value (it cannot be checked for what it will match, and nothing written after an id was found).
+- design: `docs/design.md`, revision 9 (Background of the parent's prefix, alternatives W to Y, section 18)
+
+### D2. Print the id read from a `parent` value in a field of its own, `id`, beside the value as written
+
+- decided: 2026-12-24 (user)
+- reason: `value` stays as written, so with a prefix it no longer equals an item's id, and each reader would have to remove the prefix itself. The `id` is there whether or not the parent resolves, as in `superseded_by` of a decision, and null when what was read does not have the form of an id. Adding a field keeps the schema number.
+- rejected: `value` without the prefix (a published field would change its meaning, and a report of a value that does not resolve would not show what the item says); `id` only when the parent resolves (another rule than that of `superseded_by` in the same output).
+- design: `docs/design.md`, revision 9 (section 18)
+
 ## Acceptance criteria
 
-- [ ] Decide whether the tool resolves `issue:<id>`, and record the decision here and in `docs/design.md`, section 18
+- [x] Decide whether the tool resolves `issue:<id>`, and record the decision here and in `docs/design.md`, section 18
 - [ ] If taken: a parent in that form resolves and is listed among the children, a bare id still does, and tests hold both
 - [ ] If taken: released
+
+## Progress
+
+- 2026-12-24: validated against 0773afd, where the tool's code is that of 0.5.0. The premises hold: a value written `issue:<id>` is reported as `no-item` and a bare id resolves; three trackers declare the prefixed form, and the check one of them ships refuses a bare id; no item of the three writes a `parent` yet. An id the default `id_pattern` accepts holds no colon, so the two forms cannot be confused there. Whether the tool takes the form was still open.
+- 2026-12-24: `docs/design.md` revision 9 written: the background, alternatives W to Y, `prefix` in the declaration of `parent` and `id` in the output (section 18). The rules were tried in a throwaway copy of the tool on a tracker with 10 values of `parent`, with the prefix declared and without it, and gave what the design says. An independent review was applied. The implementation, for 0.6.0, is design rollout step 18.
+  - decision D1 (Let a repository declare the prefix it writes before the id of a `parent`, and read a bare id under that declaration too): added
+  - decision D2 (Print the id read from a `parent` value in a field of its own, `id`, beside the value as written): added
 
 ## References
 
