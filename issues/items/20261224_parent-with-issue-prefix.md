@@ -2,10 +2,10 @@
 id: 20261224_parent-with-issue-prefix
 title: "Issues: resolve a parent written as `issue:<id>`, the form three trackers declare"
 type: feature
-status: open
+status: closed
 priority: medium
 created: 2026-12-24
-closed:
+closed: 2026-12-24
 labels: []
 blocked_by: []
 blocks: []
@@ -71,7 +71,7 @@ Not asked: a parent in another repository. Its trigger in Open questions, the fi
 
 - [x] Decide whether the tool resolves `issue:<id>`, and record the decision here and in `docs/design.md`, section 18
 - [x] If taken: a parent in that form resolves and is listed among the children, a bare id still does, and tests hold both
-- [ ] If taken: released
+- [x] If taken: released
 
 ## Progress
 
@@ -80,6 +80,7 @@ Not asked: a parent in another repository. Its trigger in Open questions, the fi
   - decision D1 (Let a repository declare the prefix it writes before the id of a `parent`, and read a bare id under that declaration too): added
   - decision D2 (Print the id read from a `parent` value in a field of its own, `id`, beside the value as written): added
 - 2026-12-24: implemented on a feature branch, for 0.6.0 (design rollout step 18): `prefix` in the declaration of `parent`, `id` in the output, and the tests the design lists. Checked on 38 trackers: without `parent` declared, the output of every one is the same as that of 0.5.0; with a prefixed `parent` declared, their 1218 items are read without an error, and none writes a parent yet. An independent review found nothing that had to change in the code.
+- 2026-12-24: released in 0.6.0 (the release pull request #22); the item is closed. The published version, run on a scratch tracker that declares `prefix = "issue:"`, resolves `issue:<id>` and a bare id and lists both children; an id that names no item, and an item of another repository, are reported as `no-item`. Release 0.5.0 stops on the same configuration.
 
 ## References
 

@@ -2,10 +2,10 @@
 id: 20261224_consumer-version-choice
 title: "Docs: show a consumer how to look at, try and choose a release, and name new settings in the changelog"
 type: feature
-status: open
+status: closed
 priority: medium
 created: 2026-12-24
-closed:
+closed: 2026-12-24
 labels: []
 blocked_by: []
 blocks: []
@@ -76,6 +76,7 @@ The changelog is generated from commit subjects, so the second need touches how 
   - decision D1 (List the settings each release adds in a table in the README, with the `requires` value each needs, and hold the table to the parsers with a test): added
 - 2026-12-24: the README has both, on the feature branch for 0.6.0: "Choosing a release" under the pin, and "Settings by release" under the configuration, with the rows for 0.2, 0.4, 0.5 and 0.6 taken from the keys the parsers of each release accept (0.3 added none). The commands were run as the README gives them, with prek 0.6.2, on a scratch repository pinned to an older release. `prek update` without `--repo` moves the other hooks of the file as well, so the commands name the repository. A test fails when a setting is missing from the table; the head of `CHANGELOG.md` points to it.
   - decision D2 (Show in the README, beside the pin, how to look for a release, try one, pin the one chosen or stay): added
+- 2026-12-24: released in 0.6.0 (the release pull request #22); the item is closed. The changelog's entry for 0.6.0 says what changed, without the full name of the setting or its `requires` value, as D1 expects; the head of the file points to the table that has both.
 
 ## References
 
