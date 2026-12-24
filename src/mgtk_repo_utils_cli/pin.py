@@ -45,9 +45,12 @@ MESSAGES: dict[str, tuple[str, str]] = {
     ),
     "pin-not-commit": (
         "`rev: {rev}` is not a full commit: a tag or a branch can move and needs the network to "
-        "resolve. Run `prek update --freeze` (pre-commit: `autoupdate --freeze`)",
+        "resolve. To pin the release you choose, run "
+        "`prek update --freeze --repo {repo} --include-tag <tag>` (where pre-commit runs the "
+        "hooks: the same command after `uvx`)",
         "`rev: {rev}` は full commit でない．タグやブランチは動きうるうえ，解決にネットワークが要る．"
-        "`prek update --freeze`（pre-commit は `autoupdate --freeze`）を実行する",
+        "使うリリースのタグを入れて `prek update --freeze --repo {repo} --include-tag <tag>` を"
+        "実行する（hook を pre-commit で動かすなら，同じコマンドの前に `uvx` を付ける）",
     ),
     "pin-several": (
         "the entries pin different commits ({commits}); pin one release",
@@ -55,9 +58,9 @@ MESSAGES: dict[str, tuple[str, str]] = {
     ),
     "pin-unfrozen": (
         "`rev` has no `# frozen: <tag>` comment, so the release is not readable from the file; "
-        "`prek update --freeze` writes it",
+        "add the tag that `git ls-remote --tags {repo}` lists for this commit",
         "`rev` に `# frozen: <tag>` のコメントがなく，ファイルからリリースが読み取れない．"
-        "`prek update --freeze` が書く",
+        "`git ls-remote --tags {repo}` がこのコミットに挙げるタグを書き足す",
     ),
     "pin-unreadable": (
         "{path}: cannot read the hook configuration ({detail}); fix the file",
@@ -123,14 +126,14 @@ def run(root: Path, lang: str) -> tuple[list[str], int]:
         report.error("pin-missing", path.name, prefix=HOOK_PREFIX)
     commits: set[str] = set()
     for entry in entries:
-        rev = entry.get("rev")
+        rev, repo = entry.get("rev"), entry.get("repo")
         if not isinstance(rev, str) or not COMMIT_RE.fullmatch(rev):
-            report.error("pin-not-commit", path.name, _line_of(text, str(rev)), rev=repr(rev))
+            report.error("pin-not-commit", path.name, _line_of(text, str(rev)), rev=repr(rev), repo=repo)
             continue
         commits.add(rev)
         line = _line_of(text, rev)
         if line is None or not FROZEN_RE.search(text.splitlines()[line - 1]):
-            report.warn("pin-unfrozen", path.name, line)
+            report.warn("pin-unfrozen", path.name, line, repo=repo)
     if len(commits) > 1:
         report.error("pin-several", path.name, commits=", ".join(sorted(c[:12] for c in commits)))
     plural = "y" if len(entries) == 1 else "ies"

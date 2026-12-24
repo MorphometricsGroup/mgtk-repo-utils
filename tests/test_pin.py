@@ -6,6 +6,9 @@ import pytest
 from support import COMMIT, CONFIG_FILE, PIN_CONFIG, Repo
 
 OTHER = "89abcdef0123456789abcdef0123456789abcdef"
+URL = "git@example.com:example/mgtk-repo-utils.git"
+# Without --repo the command moves the other hooks too, and without --include-tag this tool to its newest release.
+KEEPS_THE_REST = f"`prek update --freeze --repo {URL} --include-tag <tag>`"
 
 
 def repo_with(tmp_path, name: str | None, text: str = PIN_CONFIG, lang: str = "en") -> Repo:
@@ -65,7 +68,7 @@ def test_a_tag_a_branch_a_short_or_an_uppercase_commit_is_a_problem(tmp_path, re
     result = repo_with(tmp_path, ".pre-commit-config.yaml", text).run("pin")
     assert result.code == 1
     assert f".pre-commit-config.yaml:3: `rev: '{rev}'` is not a full commit" in result.out
-    assert "prek update --freeze" in result.out
+    assert KEEPS_THE_REST in result.out
 
 
 def test_a_missing_rev_is_a_problem(tmp_path):
@@ -95,6 +98,9 @@ def test_a_commit_without_the_frozen_comment_is_a_warning(tmp_path):
     assert result.code == 0
     assert "pin: 1 warning(s)" in result.out
     assert ".pre-commit-config.yaml:3: `rev` has no `# frozen: <tag>` comment" in result.out
+    # `prek update --freeze` writes no comment on the newest release and moves an older one.
+    assert f"`git ls-remote --tags {URL}`" in result.out
+    assert "prek update" not in result.out
 
 
 def test_a_mirror_url_does_not_matter(tmp_path):
@@ -112,3 +118,12 @@ def test_messages_follow_the_configured_language(tmp_path):
     result = repo_with(tmp_path, None, lang="ja").run("pin")
     assert result.code == 1
     assert "hook の設定ファイル" in result.out
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "advice"),
+    [(COMMIT, "v0.1.0", KEEPS_THE_REST), ("  # frozen: v0.1.0", "", f"`git ls-remote --tags {URL}`")],
+)
+def test_the_advice_is_the_same_in_japanese(tmp_path, old, new, advice):
+    result = repo_with(tmp_path, ".pre-commit-config.yaml", PIN_CONFIG.replace(old, new), lang="ja").run("pin")
+    assert advice in result.out
