@@ -10,6 +10,19 @@ predecessor is repo-kit (`MorphometricsGroup/repo-kit`,
 0.1.0 to 0.3.0); its history stays there, and moving a consumer from it is
 [docs/migrations/from-repo-kit.md](docs/migrations/from-repo-kit.md).
 
+## [0.6.1](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.6.0...v0.6.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **pin:** name commands that keep the release a repository chose ([57f6812](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/57f6812f6b41ebd81bc1b52c2558cab0f6aa2546))
+
+
+### Documentation
+
+* **design:** record that the prefix of a parent is released in 0.6.0 ([8d0602a](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/8d0602a05e032b82692f1f510aea34d01a5a8c67))
+* name the repository in the command that moves the pin ([6e092b9](https://github.com/MorphometricsGroup/mgtk-repo-utils/commit/6e092b92fc00991af1d913119ea040abf13718f4))
+
 ## [0.6.0](https://github.com/MorphometricsGroup/mgtk-repo-utils/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
