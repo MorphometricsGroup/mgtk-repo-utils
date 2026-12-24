@@ -45,12 +45,14 @@ repos:
       - id: mgtk-repo-utils-check
 ```
 
-`rev` is a full commit, written by `prek update --freeze` (pre-commit:
-`autoupdate --freeze`). A tag can be moved and needs the network to resolve; a
-commit is immutable and is what the hook runner caches, so a release once
-fetched keeps running on that machine. `check` fails when the pin is anything
-else. Hook ids: `mgtk-repo-utils-issues-view`, `mgtk-repo-utils-freeze-lint`,
-`mgtk-repo-utils-link-check`, `mgtk-repo-utils-check`.
+`rev` is a full commit, written by `prek update --freeze --repo <that URL>`
+(pre-commit: `autoupdate --freeze --repo <that URL>`); without `--repo` the
+command moves every other hook repository of the file too. A tag can be moved
+and needs the network to resolve; a commit is immutable and is what the hook
+runner caches, so a release once fetched keeps running on that machine. `check`
+fails when the pin is anything else. Hook ids: `mgtk-repo-utils-issues-view`,
+`mgtk-repo-utils-freeze-lint`, `mgtk-repo-utils-link-check`,
+`mgtk-repo-utils-check`.
 
 Running the pinned release by hand: `prek run mgtk-repo-utils-check --all-files`.
 
